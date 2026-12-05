@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
-import { auth, db } from "./firebase";
+import { auth } from "./firebase";
+import { ambilStaf } from "./staff";
 import type { Role, Staff } from "./types";
 
 /** Penjaga halaman staf. role "admin" hanya untuk admin; "kasir" boleh kasir & admin. */
@@ -19,8 +19,7 @@ export function useStaff(perlu: Role) {
         router.replace(`/login/?ke=${perlu}`);
         return;
       }
-      const s = await getDoc(doc(db, "staff", u.uid));
-      const data = s.exists() ? (s.data() as Staff) : null;
+      const data = await ambilStaf(u);
       if (!data || (perlu === "admin" && data.role !== "admin")) {
         await signOut(auth);
         router.replace(`/login/?ke=${perlu}&tolak=1`);
