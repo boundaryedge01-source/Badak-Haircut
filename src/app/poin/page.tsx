@@ -62,14 +62,15 @@ function CekPoin() {
   }, []);
 
   return (
-    <main className="mx-auto min-h-dvh max-w-md bg-bg pb-12">
-      <header className="bg-espresso px-5 pb-10 pt-[max(20px,env(safe-area-inset-top))] text-cream">
+    <main className="min-h-dvh bg-bg pb-12">
+      <header className="bg-espresso px-5 pb-10 pt-[max(20px,env(safe-area-inset-top))] text-cream md:px-10 md:pb-14 md:pt-8">
+       <div className="mx-auto max-w-md md:max-w-5xl">
         <Link href="/" aria-label="Beranda" className="grid size-10 place-items-center rounded-full bg-white/8 hover:bg-white/12">
           <ArrowLeft size={18} strokeWidth={1.5} />
         </Link>
-        <h1 className="mt-6 font-display text-[30px] leading-tight">Poin & promo</h1>
+        <h1 className="mt-6 font-display text-[30px] leading-tight md:text-[44px]">Poin & promo</h1>
         <form
-          className="mt-5 flex gap-2"
+          className="mt-5 flex max-w-md gap-2"
           onSubmit={(e) => { e.preventDefault(); cari(waInput); }}
         >
           <div className="relative flex-1">
@@ -85,9 +86,12 @@ function CekPoin() {
           <Button type="submit" variant="brass" loading={loading}>Cek</Button>
         </form>
         {err && <p className="mt-2 text-[13px] text-[#f0b4ae]">{err}</p>}
+       </div>
       </header>
 
-      <div className="-mt-4 rounded-t-3xl bg-bg px-5 pt-6">
+      <div className="-mt-4 rounded-t-3xl bg-bg px-5 pt-6 md:px-10 md:pt-10">
+       <div className="mx-auto max-w-md md:grid md:max-w-5xl md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-start md:gap-8 xl:gap-12">
+        <div className="md:sticky md:top-6">
         {hasil && (
           <section className="enter">
             {hasil.customer ? (
@@ -122,7 +126,7 @@ function CekPoin() {
         )}
 
         {promo.length > 0 && (
-          <section className="mt-8">
+          <section className="mt-8 md:hidden">
             <h2 className="mb-3 text-sm font-medium text-ink-2">Promo berlangsung</h2>
             <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1">
               {promo.map((p) => (
@@ -143,6 +147,32 @@ function CekPoin() {
           </section>
         )}
 
+        </div>
+        <div>
+        {promo.length > 0 && (
+          <section className="mt-8 hidden md:mt-0 md:block">
+            <h2 className="mb-3 text-sm font-medium text-ink-2">Promo berlangsung</h2>
+            <div className="grid gap-3 xl:grid-cols-2">
+              {promo.map((p) => (
+                <article key={p.id} className="overflow-hidden rounded-2xl bg-espresso-2 text-cream">
+                  {p.gambarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.gambarUrl} alt="" className="aspect-[16/9] w-full object-cover" />
+                  ) : (
+                    <div className="aspect-[16/9] w-full bg-[radial-gradient(120%_90%_at_100%_0%,#4a3726,#231912)]" />
+                  )}
+                  <div className="p-4">
+                    <p className="font-medium">{p.judul}</p>
+                    {p.deskripsi && <p className="mt-1 line-clamp-2 text-[13px] text-cream/70">{p.deskripsi}</p>}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+        {!hasil && promo.length === 0 && (
+          <p className="hidden text-sm text-ink-3 md:block">Masukkan nomor WhatsApp untuk melihat saldo dan riwayat poin.</p>
+        )}
         {hasil?.customer && (
           <section className="mt-8">
             <h2 className="mb-3 text-sm font-medium text-ink-2">Mutasi poin</h2>
@@ -178,6 +208,8 @@ function CekPoin() {
             )}
           </section>
         )}
+        </div>
+       </div>
       </div>
     </main>
   );
