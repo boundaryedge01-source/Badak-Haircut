@@ -3,14 +3,14 @@ import { useEffect, useState } from "react";
 import { deleteApp, initializeApp } from "firebase/app";
 import { createUserWithEmailAndPassword, getAuth, signOut } from "firebase/auth";
 import { collection, deleteDoc, doc, getDocs, setDoc } from "firebase/firestore";
-import { Gift, ImagePlus, Plus, Trash2 } from "lucide-react";
+import { Gift, Plus, Trash2 } from "lucide-react";
 import { auth, db, firebaseConfig } from "@/lib/firebase";
 import { ambilSettings } from "@/lib/data";
 import { angka, rupiah } from "@/lib/format";
 import { uploadPublik } from "@/lib/upload";
 import type { Hadiah, Settings, Staff } from "@/lib/types";
 import { AdminPage } from "@/components/admin";
-import { Badge, Button, Card, Field, Input, Select, Sheet, Spinner } from "@/components/ui";
+import { Badge, Button, Card, Field, Input, Segmented, Select, Sheet, Spinner } from "@/components/ui";
 
 export default function Pengaturan() {
   return <AdminPage title="Pengaturan"><Isi /></AdminPage>;
@@ -43,9 +43,13 @@ function Isi() {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={s.qrisUrl} alt="QRIS" className="size-28 rounded-lg bg-white object-contain" />
             ) : (
-              <span className="grid size-28 place-items-center rounded-lg bg-raised text-ink-3"><ImagePlus size={22} strokeWidth={1.5} /></span>
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src="/qris-demo.svg" alt="QRIS demo" className="h-28 rounded-lg bg-white object-contain" />
             )}
-            <span className="text-sm text-ink-2">{upload ? "Mengunggah..." : s.qrisUrl ? "Ganti gambar QRIS" : "Unggah gambar QRIS"}</span>
+            <span className="text-sm text-ink-2">
+              {upload ? "Mengunggah..." : s.qrisUrl ? "Ganti gambar QRIS" : "Unggah gambar QRIS asli"}
+              {!s.qrisUrl && !upload && <span className="mt-1 block text-[13px] text-neg">Sekarang customer melihat QRIS demo</span>}
+            </span>
             <input type="file" accept="image/*" className="sr-only" onChange={async (e) => {
               const f = e.target.files?.[0]; if (!f) return;
               setUpload(true);
@@ -120,9 +124,26 @@ function Hadiahs({ list, onChange }: { list: Hadiah[]; onChange: (h: Hadiah[]) =
 
 function DaftarStaf() {
   const [list, setList] = useState<(Staff & { uid: string })[] | null>(null);
+  const [undangan, setUndangan] = useState<{ email: string; nama: string; role: Staff["role"] }[]>([]);
   const [tambah, setTambah] = useState(false);
-  const muat = () => getDocs(collection(db, "staff")).then((s) => setList(s.docs.map((d) => ({ ...(d.data() as Staff), uid: d.id }))));
+  const muat = async () => {
+    const [s, u] = await Promise.all([getDocs(collection(db, "staff")), getDocs(collection(db, "undangan"))]);
+    const staf = s.docs.map((d) => ({ ...(d.data() as Staff), uid: d.id }));
+    const aktif = new Set(staf.map((x) => x.email?.toLowerCase()));
+    setList(staf);
+    setUndangan(
+      u.docs
+        .map((d) => ({ ...(d.data() as { nama: string; role: Staff["role"] }), email: d.id }))
+        .filter((x) => !aktif.has(x.email)),
+    );
+  };
   useEffect(() => { muat(); }, []);
+
+  const cabut = async (uid: string, email?: string) => {
+    await deleteDoc(doc(db, "staff", uid));
+    if (email) await deleteDoc(doc(db, "undangan", email.toLowerCase())).catch(() => {});
+    muat();
+  };
 
   return (
     <Card className="h-fit p-5">
@@ -133,22 +154,12 @@ function DaftarStaf() {
       {!list ? <Spinner /> : (
         <ul className="mt-4 divide-y divide-line">
           {list.map((s) => (
-            <li key={s.uid} className="flex items-center gap-3 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{s.nama}</p>
-                <p className="truncate text-[13px] text-ink-3">{s.email}</p>
-              </div>
-              <Badge tone={s.role === "admin" ? "brass" : "neutral"}>{s.role}</Badge>
-              {s.uid !== auth.currentUser?.uid && (
-                <button
-                  onClick={async () => { if (confirm(`Cabut akses ${s.nama}?`)) { await deleteDoc(doc(db, "staff", s.uid)); muat(); } }}
-                  aria-label="Cabut akses"
-                  className="grid size-8 place-items-center rounded-lg text-ink-3 hover:bg-raised"
-                >
-                  <Trash2 size={16} strokeWidth={1.5} />
-                </button>
-              )}
-            </li>
+            <BarisStaf key={s.uid} nama={s.nama} email={s.email} role={s.role}
+              onCabut={s.uid !== auth.currentUser?.uid ? () => cabut(s.uid, s.email) : undefined} />
+          ))}
+          {undangan.map((u) => (
+            <BarisStaf key={u.email} nama={u.nama} email={u.email} role={u.role} menunggu
+              onCabut={async () => { await deleteDoc(doc(db, "undangan", u.email)); muat(); }} />
           ))}
         </ul>
       )}
@@ -157,10 +168,45 @@ function DaftarStaf() {
   );
 }
 
+function BarisStaf({ nama, email, role, menunggu, onCabut }: {
+  nama: string; email?: string; role: Staff["role"]; menunggu?: boolean; onCabut?: () => void;
+}) {
+  const [yakin, setYakin] = useState(false);
+  return (
+    <li className="flex items-center gap-3 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">{nama}</p>
+        <p className="truncate text-[13px] text-ink-3">{email}{menunggu && " · menunggu login Google pertama"}</p>
+      </div>
+      <Badge tone={role === "admin" ? "brass" : "neutral"}>{role}</Badge>
+      {onCabut && (yakin ? (
+        <Button size="sm" variant="danger" onClick={onCabut}>Cabut</Button>
+      ) : (
+        <button onClick={() => setYakin(true)} aria-label="Cabut akses" className="grid size-8 place-items-center rounded-lg text-ink-3 hover:bg-raised">
+          <Trash2 size={16} strokeWidth={1.5} />
+        </button>
+      ))}
+    </li>
+  );
+}
+
 function FormStaf({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState({ nama: "", email: "", pw: "", role: "kasir" as Staff["role"] });
+  const [mode, setMode] = useState<"google" | "sandi">("google");
   const [err, setErr] = useState("");
   const [simpan, setSimpan] = useState(false);
+
+  const undang = async () => {
+    setErr(""); setSimpan(true);
+    try {
+      const email = f.email.trim().toLowerCase();
+      await setDoc(doc(db, "undangan", email), { nama: f.nama.trim(), role: f.role });
+      onSaved();
+    } catch {
+      setErr("Gagal menyimpan undangan");
+      setSimpan(false);
+    }
+  };
 
   // Pakai app Firebase kedua supaya admin tidak ikut ter-logout saat membuat akun baru
   const kirim = async () => {
@@ -169,7 +215,7 @@ function FormStaf({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
     try {
       const auth2 = getAuth(app2);
       const cred = await createUserWithEmailAndPassword(auth2, f.email.trim(), f.pw);
-      await setDoc(doc(db, "staff", cred.user.uid), { nama: f.nama.trim(), email: f.email.trim(), role: f.role });
+      await setDoc(doc(db, "staff", cred.user.uid), { nama: f.nama.trim(), email: f.email.trim().toLowerCase(), role: f.role });
       await signOut(auth2);
       onSaved();
     } catch (e) {
@@ -184,9 +230,14 @@ function FormStaf({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
   return (
     <Sheet open onClose={onClose} title="Akun staf baru">
       <div className="space-y-4">
+        <Segmented value={mode} onChange={setMode} options={[{ value: "google", label: "Akun Google" }, { value: "sandi", label: "Email & kata sandi" }]} />
         <Field label="Nama"><Input value={f.nama} onChange={(e) => setF({ ...f, nama: e.target.value })} /></Field>
-        <Field label="Email"><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
-        <Field label="Kata sandi" hint="Minimal 6 karakter"><Input type="text" value={f.pw} onChange={(e) => setF({ ...f, pw: e.target.value })} /></Field>
+        <Field label={mode === "google" ? "Email Gmail" : "Email"} hint={mode === "google" ? "Staf masuk dengan tombol Lanjutkan dengan Google memakai email ini" : undefined}>
+          <Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+        </Field>
+        {mode === "sandi" && (
+          <Field label="Kata sandi" hint="Minimal 6 karakter. Dipakai juga untuk login di aplikasi Android"><Input type="text" value={f.pw} onChange={(e) => setF({ ...f, pw: e.target.value })} /></Field>
+        )}
         <Field label="Peran">
           <Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Staff["role"] })}>
             <option value="kasir">Kasir — antrean, foto, galeri</option>
@@ -194,7 +245,9 @@ function FormStaf({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
           </Select>
         </Field>
         {err && <p className="text-[13px] text-neg">{err}</p>}
-        <Button className="w-full" loading={simpan} disabled={!f.nama.trim() || !f.email.trim() || f.pw.length < 6} onClick={kirim}>Buat akun</Button>
+        <Button className="w-full" loading={simpan} disabled={!f.nama.trim() || !f.email.includes("@") || (mode === "sandi" && f.pw.length < 6)} onClick={mode === "google" ? undang : kirim}>
+          {mode === "google" ? "Simpan undangan" : "Buat akun"}
+        </Button>
       </div>
     </Sheet>
   );
