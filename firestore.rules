@@ -1,0 +1,70 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function staffDoc() { return /databases/$(database)/documents/staff/$(request.auth.uid); }
+    function isStaff() { return signedIn() && exists(staffDoc()); }
+    function isAdmin() { return isStaff() && get(staffDoc()).data.role == 'admin'; }
+
+    // Data publik yang dibaca layar customer
+    match /settings/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /layanan/{id}  { allow read: if true; allow write: if isAdmin(); }
+    match /sales/{id}    { allow read: if true; allow write: if isAdmin(); }
+    match /promos/{id}   { allow read: if true; allow write: if isAdmin(); }
+
+    // Voucher hanya bisa dicek per kode (tidak bisa dilihat semua)
+    match /vouchers/{kode} {
+      allow get: if true;
+      allow list, create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (isStaff()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['terpakai'])
+            && request.resource.data.terpakai == resource.data.terpakai + 1);
+    }
+
+    // Saldo poin: customer cukup tahu nomor WA-nya sendiri
+    match /customers/{wa} {
+      allow get: if true;
+      allow list, write: if isStaff();
+      match /mutasi/{id} {
+        allow read: if true;
+        allow write: if isStaff();
+      }
+    }
+
+    match /mutasi_poin/{id} { allow read, write: if isStaff(); }
+    match /counters/{id}    { allow read, write: if isStaff(); }
+
+    match /staff/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list, write: if isAdmin();
+    }
+
+    match /orders/{id} {
+      // ID order acak, hanya HP customer yang membuatnya yang tahu
+      allow get: if true;
+      allow list: if isStaff();
+      allow create: if request.resource.data.status == 'menunggu'
+        && request.resource.data.keys().hasOnly([
+             'status','wa','nama','salesKode','salesNama','meja','items','subtotal',
+             'voucherKode','diskon','kodeUnik','total','redeem','createdAt'])
+        && request.resource.data.wa is string
+        && request.resource.data.wa.matches('^628[0-9]{7,12}$')
+        && request.resource.data.nama is string
+        && request.resource.data.nama.size() > 1 && request.resource.data.nama.size() <= 60
+        && exists(/databases/$(database)/documents/sales/$(request.resource.data.salesKode))
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 30
+        && request.resource.data.subtotal is int && request.resource.data.subtotal > 0
+        && request.resource.data.diskon is int && request.resource.data.diskon >= 0
+        && request.resource.data.kodeUnik is int
+        && request.resource.data.kodeUnik >= 0 && request.resource.data.kodeUnik < 100
+        && request.resource.data.total == request.resource.data.subtotal
+             - request.resource.data.diskon - request.resource.data.kodeUnik
+        && request.resource.data.createdAt == request.time;
+      allow update: if isStaff();
+      allow delete: if isAdmin();
+    }
+  }
+}
