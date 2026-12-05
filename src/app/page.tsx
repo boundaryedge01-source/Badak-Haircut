@@ -22,16 +22,19 @@ export default function Beranda() {
   }, [router]);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-espresso px-5 pb-8 pt-[max(48px,env(safe-area-inset-top))] text-cream">
-      <div className="enter flex flex-col items-center text-center">
-        <Logo size={168} />
-        <h1 className="mt-8 font-display text-[34px] leading-[1.1]">Potong rapi, poin terkumpul</h1>
+    <main className="min-h-dvh bg-espresso px-5 pb-8 pt-[max(48px,env(safe-area-inset-top))] text-cream md:px-10 md:py-12">
+     <div className="mx-auto flex min-h-[calc(100dvh-80px)] max-w-md flex-col md:grid md:max-w-5xl md:grid-cols-2 md:items-center md:gap-12 xl:gap-20">
+      <div className="enter flex flex-col items-center text-center md:items-start md:text-left">
+        <div className="md:hidden"><Logo size={168} /></div>
+        <div className="hidden md:block"><Logo size={240} /></div>
+        <h1 className="mt-8 font-display text-[34px] leading-[1.1] md:text-[48px] xl:text-[56px]">Potong rapi, poin terkumpul</h1>
         <p className="mt-3 max-w-xs text-[15px] text-cream/70">
           Pesan layanan dari meja, bayar lewat QRIS, dan tukar poin dengan merchandise Badak Haircut.
         </p>
       </div>
 
-      <div className="enter mt-10 space-y-2">
+      <div className="md:space-y-6">
+      <div className="enter mt-10 space-y-2 md:mt-0">
         <div className="flex items-center gap-4 rounded-2xl bg-white/6 p-4">
           <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-brass text-espresso">
             <QrCode size={20} strokeWidth={1.5} />
@@ -60,11 +63,14 @@ export default function Beranda() {
         </div>
       )}
 
-      <div className="mt-auto pt-10 text-center">
+      </div>
+
+      <div className="mt-auto pt-10 text-center md:col-span-2 md:mt-0 md:pt-0 md:text-left">
         <Link href="/login/" className="text-[13px] text-cream/40 hover:text-cream/70">
           Masuk staf
         </Link>
       </div>
+     </div>
     </main>
   );
 }
