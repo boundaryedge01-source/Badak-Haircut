@@ -1,0 +1,70 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Capacitor } from "@capacitor/core";
+import { QrCode, Wallet } from "lucide-react";
+import { ambilPromoAktif } from "@/lib/data";
+import type { Promo } from "@/lib/types";
+import { Logo } from "@/components/ui";
+
+export default function Beranda() {
+  const router = useRouter();
+  const [promo, setPromo] = useState<Promo[]>([]);
+
+  useEffect(() => {
+    // Di aplikasi Android (AAB) langsung ke layar kasir
+    if (Capacitor.isNativePlatform()) {
+      router.replace("/kasir/");
+      return;
+    }
+    ambilPromoAktif().then(setPromo).catch(() => {});
+  }, [router]);
+
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-espresso px-5 pb-8 pt-[max(48px,env(safe-area-inset-top))] text-cream">
+      <div className="enter flex flex-col items-center text-center">
+        <Logo size={168} />
+        <h1 className="mt-8 font-display text-[34px] leading-[1.1]">Potong rapi, poin terkumpul</h1>
+        <p className="mt-3 max-w-xs text-[15px] text-cream/70">
+          Pesan layanan dari meja, bayar lewat QRIS, dan tukar poin dengan merchandise Badak Haircut.
+        </p>
+      </div>
+
+      <div className="enter mt-10 space-y-2">
+        <div className="flex items-center gap-4 rounded-2xl bg-white/6 p-4">
+          <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-brass text-espresso">
+            <QrCode size={20} strokeWidth={1.5} />
+          </div>
+          <div>
+            <p className="font-medium">Mau potong sekarang</p>
+            <p className="text-[13px] text-cream/60">Scan QR yang ada di meja kamu</p>
+          </div>
+        </div>
+        <Link href="/poin/" className="flex items-center gap-4 rounded-2xl bg-white/6 p-4 transition-colors duration-150 hover:bg-white/10">
+          <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 text-brass">
+            <Wallet size={20} strokeWidth={1.5} />
+          </div>
+          <div>
+            <p className="font-medium">Cek poin & promo</p>
+            <p className="text-[13px] text-cream/60">Pakai nomor WhatsApp kamu</p>
+          </div>
+        </Link>
+      </div>
+
+      {promo[0] && (
+        <div className="enter mt-6 rounded-2xl border border-brass/25 p-4">
+          <p className="text-[13px] text-brass">Promo</p>
+          <p className="mt-0.5 font-medium">{promo[0].judul}</p>
+          {promo[0].deskripsi && <p className="mt-1 text-[13px] text-cream/60">{promo[0].deskripsi}</p>}
+        </div>
+      )}
+
+      <div className="mt-auto pt-10 text-center">
+        <Link href="/login/" className="text-[13px] text-cream/40 hover:text-cream/70">
+          Masuk staf
+        </Link>
+      </div>
+    </main>
+  );
+}
