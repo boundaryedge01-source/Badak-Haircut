@@ -222,14 +222,18 @@ function beritahu(o: Order) {
 /* ---------- Kerangka ---------- */
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto min-h-dvh max-w-md bg-bg pb-32">{children}</main>;
+  return (
+    <main className="mx-auto min-h-dvh max-w-md bg-bg pb-32 md:grid md:max-w-none md:grid-cols-[340px_1fr] md:pb-0 xl:grid-cols-[440px_1fr]">
+      {children}
+    </main>
+  );
 }
 
 function Header({
   meja, salesNama, judul, onBack, langkah,
 }: { meja: string; salesNama: string; judul: string; onBack?: () => void; langkah: number }) {
   return (
-    <header className="bg-espresso px-5 pb-8 pt-[max(20px,env(safe-area-inset-top))] text-cream">
+    <header className="bg-espresso px-5 pb-8 pt-[max(20px,env(safe-area-inset-top))] text-cream md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:px-8 md:pb-10 md:pt-10 xl:px-12">
       <div className="flex h-10 items-center justify-between">
         {onBack ? (
           <button onClick={onBack} aria-label="Kembali" className="grid size-10 place-items-center rounded-full bg-white/8 hover:bg-white/12">
@@ -243,8 +247,11 @@ function Header({
           <p className="text-cream/90">{salesNama}</p>
         </div>
       </div>
-      <h1 className="mt-6 font-display text-[30px] leading-tight">{judul}</h1>
-      <div className="mt-4 flex gap-1.5" aria-label={`Langkah ${langkah} dari 4`}>
+      <div className="mt-auto hidden pt-10 md:block">
+        <Logo size={120} />
+      </div>
+      <h1 className="mt-6 font-display text-[30px] leading-tight md:text-[40px] xl:text-[48px]">{judul}</h1>
+      <div className="mt-4 flex gap-1.5 md:mt-6" aria-label={`Langkah ${langkah} dari 4`}>
         {[1, 2, 3, 4].map((i) => (
           <span key={i} className={cx("h-1 flex-1 rounded-full", i <= langkah ? "bg-brass" : "bg-white/12")} />
         ))}
@@ -255,8 +262,8 @@ function Header({
 
 function BarBawah({ children }: { children: React.ReactNode }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20">
-      <div className="mx-auto max-w-md border-t border-line bg-bg/95 px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
+    <div className="fixed inset-x-0 bottom-0 z-20 md:sticky md:bottom-0 md:mt-8">
+      <div className="mx-auto max-w-md border-t border-line bg-bg/95 px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:max-w-2xl md:px-0 md:pb-6">
         {children}
       </div>
     </div>
@@ -289,14 +296,14 @@ function PilihLayanan({
     });
 
   return (
-    <div className="-mt-4 rounded-t-3xl bg-bg px-5 pt-6">
+    <div className="-mt-4 rounded-t-3xl bg-bg px-5 pt-6 md:mt-0 md:min-h-dvh md:rounded-none md:px-10 md:pt-12 xl:px-16">
       {layanan.length === 0 && (
         <p className="py-12 text-center text-sm text-ink-3">Belum ada layanan. Hubungi kasir.</p>
       )}
       {grup.map(([kat, list]) => (
         <section key={kat} className="mb-6">
           <h2 className="mb-3 text-sm font-medium text-ink-2">{kat}</h2>
-          <div className="space-y-2">
+          <div className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-3">
             {list.map((l) => {
               const q = keranjang[l.id] ?? 0;
               return (
@@ -389,7 +396,7 @@ function IsiData({
     try { await onNext(n); } finally { setLoading(false); }
   };
   return (
-    <div className="-mt-4 space-y-4 rounded-t-3xl bg-bg px-5 pt-6">
+    <div className="-mt-4 space-y-4 rounded-t-3xl bg-bg px-5 pt-6 md:mt-0 md:min-h-dvh md:max-w-xl md:rounded-none md:px-10 md:pt-12 xl:px-16">
       <p className="text-sm text-ink-2">
         Nomor WhatsApp jadi kartu member kamu. Poin dari setiap kunjungan tersimpan di nomor ini.
       </p>
@@ -432,17 +439,19 @@ function SambutPoin({
   const poin = customer?.poin ?? 0;
   const hadiah = [...settings.hadiah].sort((a, b) => a.poin - b.poin);
   return (
-    <div className="-mt-4 rounded-t-3xl bg-bg px-5 pt-6">
-      <KartuMember nama={nama} poin={poin} baru={!customer} kunjungan={customer?.kunjungan ?? 0} />
+    <div className="-mt-4 rounded-t-3xl bg-bg px-5 pt-6 md:mt-0 md:min-h-dvh md:rounded-none md:px-10 md:pt-12 xl:px-16">
+      <div className="md:max-w-md">
+        <KartuMember nama={nama} poin={poin} baru={!customer} kunjungan={customer?.kunjungan ?? 0} />
+      </div>
 
-      <p className="mt-4 text-sm text-ink-2">
+      <p className="mt-4 max-w-xl text-sm text-ink-2">
         {customer ? "Selamat datang kembali. " : "Selamat datang di Badak Haircut. "}
         Transaksi ini menambah sekitar <span className="tnum font-medium text-ink">{angka(estimasiPoin)} poin</span>
         {settings.rupiahPerPoin > 0 && <> (1 poin tiap {rupiah(settings.rupiahPerPoin)})</>}.
       </p>
 
       {hadiah.length > 0 && (
-        <section className="mt-6">
+        <section className="mt-6 max-w-2xl">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 className="text-sm font-medium text-ink-2">Tukar poin dengan merchandise</h2>
             <span className="text-[13px] text-ink-3">Opsional</span>
@@ -533,9 +542,9 @@ function IsiVoucher({
   };
 
   return (
-    <div className="-mt-4 rounded-t-3xl bg-bg px-5 pt-6">
-      <p className="text-sm text-ink-2">Punya kode voucher potongan harga? Masukkan di sini, atau lewati.</p>
-      <div className="mt-4 flex gap-2">
+    <div className="-mt-4 rounded-t-3xl bg-bg px-5 pt-6 md:mt-0 md:min-h-dvh md:rounded-none md:px-10 md:pt-12 xl:px-16">
+      <p className="max-w-xl text-sm text-ink-2">Punya kode voucher potongan harga? Masukkan di sini, atau lewati.</p>
+      <div className="mt-4 flex max-w-xl gap-2">
         <Input
           value={kode}
           onChange={(e) => { setKode(e.target.value.toUpperCase()); setErr(""); }}
@@ -549,7 +558,7 @@ function IsiVoucher({
       </div>
       {err && <p className="mt-2 text-[13px] text-neg">{err}</p>}
       {voucher && (
-        <div className="mt-4 flex items-center gap-3 rounded-2xl border border-line bg-card p-4">
+        <div className="mt-4 flex max-w-xl items-center gap-3 rounded-2xl border border-line bg-card p-4">
           <TicketPercent size={18} strokeWidth={1.5} className="text-brass-ink" />
           <div className="flex-1">
             <p className="tnum font-medium">{voucher.kode}</p>
@@ -581,23 +590,26 @@ function IsiVoucher({
 
 /* ---------- 5. Bayar & status ---------- */
 
+const QRIS_DEMO = "/qris-demo.svg";
+
 function LayarBayar({ order, settings, onBaru }: { order: Order; settings: Settings; onBaru: () => void }) {
+  const qris = settings.qrisUrl || QRIS_DEMO;
   const unduhQris = useCallback(async () => {
     try {
-      const r = await fetch(settings.qrisUrl);
+      const r = await fetch(qris);
       const b = await r.blob();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(b);
-      a.download = "QRIS-Badak-Haircut.png";
+      a.download = qris.endsWith(".svg") ? "QRIS-Badak-Haircut.svg" : "QRIS-Badak-Haircut.png";
       a.click();
     } catch {
-      window.open(settings.qrisUrl, "_blank");
+      window.open(qris, "_blank");
     }
-  }, [settings.qrisUrl]);
+  }, [qris]);
 
   if (order.status === "lunas") {
     return (
-      <main className="mx-auto min-h-dvh max-w-md bg-bg px-5 pb-12 pt-[max(40px,env(safe-area-inset-top))]">
+      <main className="mx-auto min-h-dvh max-w-md bg-bg px-5 pb-12 pt-[max(40px,env(safe-area-inset-top))] md:pt-16">
         <div className="enter text-center">
           <CheckCircle2 size={44} strokeWidth={1.25} className="mx-auto text-pos" />
           <h1 className="mt-4 font-display text-[30px] leading-tight">Pembayaran diterima</h1>
@@ -639,7 +651,8 @@ function LayarBayar({ order, settings, onBaru }: { order: Order; settings: Setti
   }
 
   return (
-    <main className="mx-auto min-h-dvh max-w-md bg-espresso px-5 pb-12 pt-[max(24px,env(safe-area-inset-top))]">
+    <main className="min-h-dvh bg-espresso px-5 pb-12 pt-[max(24px,env(safe-area-inset-top))] md:px-10 md:pt-10">
+     <div className="mx-auto max-w-md md:max-w-4xl">
       <div className="flex items-center justify-between text-cream">
         <Logo size={40} />
         <span className="flex items-center gap-2 text-[13px] text-cream/70">
@@ -648,7 +661,8 @@ function LayarBayar({ order, settings, onBaru }: { order: Order; settings: Setti
         </span>
       </div>
 
-      <div className="nota-edge enter mt-6 bg-card px-5 py-7">
+      <div className="nota-edge enter mt-6 bg-card px-5 py-7 md:grid md:grid-cols-2 md:gap-10 md:px-10 md:py-10">
+       <div>
         <p className="text-center text-[13px] text-ink-3">Total bayar</p>
         <p className="tnum mt-1 text-center font-display text-[40px] leading-none">{rupiah(order.total)}</p>
         {order.kodeUnik > 0 && (
@@ -658,11 +672,18 @@ function LayarBayar({ order, settings, onBaru }: { order: Order; settings: Setti
         )}
 
         <div className="my-6 border-t border-dashed border-ink/15" />
+        <div className="hidden md:block"><Rincian order={order} polos /></div>
+       </div>
+       <div>
+        <div className="my-6 border-t border-dashed border-ink/15 md:hidden" />
 
-        {settings.qrisUrl ? (
+        {qris ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={settings.qrisUrl} alt="QRIS Badak Haircut" className="mx-auto w-full max-w-[280px] rounded-lg" />
+            <img src={qris} alt="QRIS Badak Haircut" className="mx-auto w-full max-w-[280px] rounded-lg" />
+            {!settings.qrisUrl && (
+              <p className="mt-2 text-center text-[12px] font-medium text-neg">QRIS contoh, belum bisa dipakai membayar</p>
+            )}
             <button
               onClick={unduhQris}
               className="mx-auto mt-3 flex items-center gap-2 text-sm font-medium text-brass-ink"
@@ -678,13 +699,17 @@ function LayarBayar({ order, settings, onBaru }: { order: Order; settings: Setti
           <p className="text-center text-sm text-ink-2">Silakan scan QRIS yang tersedia di meja kasir.</p>
         )}
 
-        <div className="my-6 border-t border-dashed border-ink/15" />
-        <Rincian order={order} polos />
+        <div className="md:hidden">
+          <div className="my-6 border-t border-dashed border-ink/15" />
+          <Rincian order={order} polos />
+        </div>
+       </div>
       </div>
 
       <p className="mt-6 text-center text-[13px] text-cream/60">
         Halaman ini berubah otomatis setelah kasir mengonfirmasi pembayaran. Jangan ditutup.
       </p>
+     </div>
     </main>
   );
 }
