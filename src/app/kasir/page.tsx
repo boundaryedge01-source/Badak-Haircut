@@ -63,7 +63,7 @@ export default function KasirAntrean() {
       {loading || !antrean ? (
         <Spinner />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="grid gap-4 md:gap-6 xl:grid-cols-[1fr_300px]">
           <section>
             {antrean.length === 0 ? (
               <Card>
@@ -74,7 +74,7 @@ export default function KasirAntrean() {
                 />
               </Card>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
                 {antrean.map((o) => (
                   <button
                     key={o.id}
@@ -105,7 +105,7 @@ export default function KasirAntrean() {
             )}
           </section>
 
-          <aside className="space-y-3">
+          <aside className="order-first grid h-fit grid-cols-2 gap-3 xl:order-none xl:grid-cols-1">
             <Card className="p-5">
               <p className="text-sm text-ink-3">Lunas hari ini</p>
               <p className="tnum mt-1 text-[28px] font-medium leading-none">{rupiah(omzet)}</p>
@@ -216,7 +216,9 @@ function SheetKonfirmasi({
   };
 
   return (
-    <Sheet open onClose={onClose} title={`${order.nama} · Meja ${order.meja}`}>
+    <Sheet open onClose={onClose} title={`${order.nama} · Meja ${order.meja}`} wide>
+      <div className="md:grid md:grid-cols-2 md:items-start md:gap-6">
+      <div>
       <div className="nota-edge bg-card px-4 py-5">
         <p className="text-center text-[13px] text-ink-3">Cocokkan dengan notifikasi BNI</p>
         <p className="tnum mt-1 text-center font-display text-[36px] leading-none">{rupiah(order.total)}</p>
@@ -254,8 +256,10 @@ function SheetKonfirmasi({
         <span className="text-ink-3">{lihatGaleri ? "Tutup" : "Lihat"}</span>
       </button>
       {lihatGaleri && <div className="mt-3"><GaleriCustomer wa={order.wa} /></div>}
+      </div>
 
-      <div className="mt-5">
+      <div className="mt-5 md:mt-0">
+      <div>
         <p className="mb-2 text-sm font-medium">Foto rambut <span className="font-normal text-ink-3">· wajib 3</span></p>
         <div className="grid grid-cols-3 gap-2">
           {LABEL_FOTO.map((label, i) => (
@@ -338,6 +342,8 @@ function SheetKonfirmasi({
           </Button>
         </div>
       )}
+      </div>
+      </div>
     </Sheet>
   );
 }
