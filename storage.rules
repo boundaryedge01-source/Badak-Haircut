@@ -1,0 +1,25 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function staffPath() { return /databases/(default)/documents/staff/$(request.auth.uid); }
+    function isStaff() { return request.auth != null && firestore.exists(staffPath()); }
+    function isAdmin() { return isStaff() && firestore.get(staffPath()).data.role == 'admin'; }
+    function gambar(maksMb) {
+      return request.resource.size < maksMb * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // QRIS, foto layanan, banner promo
+    match /publik/{path=**} {
+      allow read: if true;
+      allow write: if isAdmin() && gambar(5);
+    }
+
+    // 3 foto rambut per kunjungan
+    match /galeri/{wa}/{orderId}/{file} {
+      allow read: if isStaff();
+      allow write: if isStaff() && gambar(3);
+    }
+  }
+}
