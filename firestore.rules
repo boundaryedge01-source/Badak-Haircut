@@ -39,6 +39,19 @@ service cloud.firestore {
     match /staff/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow list, write: if isAdmin();
+      // Login Google pertama: aktif sendiri bila emailnya diundang admin
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/undangan/$(request.auth.token.email.lower()))
+        && request.resource.data.keys().hasOnly(['nama', 'email', 'role'])
+        && request.resource.data.email == request.auth.token.email.lower()
+        && request.resource.data.role == get(/databases/$(database)/documents/undangan/$(request.auth.token.email.lower())).data.role;
+    }
+
+    // Undangan staf untuk login Google (ID dokumen = email huruf kecil)
+    match /undangan/{email} {
+      allow get: if signedIn() && request.auth.token.email.lower() == email;
+      allow list, write: if isAdmin();
     }
 
     match /orders/{id} {
