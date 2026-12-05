@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp, type FirebaseOptions } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { getAuth, type Auth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
@@ -13,6 +13,8 @@ export const firebaseConfig: FirebaseOptions = {
 };
 
 export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-export const auth = getAuth(app);
+// Auth hanya dibuat di browser, supaya build di Vercel/GitHub tidak gagal
+// walau Environment Variables belum terbaca saat prerender.
+export const auth: Auth = typeof window !== "undefined" ? getAuth(app) : (null as unknown as Auth);
 export const db = getFirestore(app);
 export const storage = getStorage(app);
