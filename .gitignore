@@ -1,0 +1,8 @@
+node_modules
+.next
+out
+android
+.env*.local
+*.keystore
+*.jks
+next-env.d.ts
