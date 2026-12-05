@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces Variable", Georgia, serif;
+
+  /* Netral hangat: kertas nota & kulit kursi barber */
+  --color-bg: #f6f3ee;
+  --color-card: #fdfbf8;
+  --color-raised: #efe8de;
+  --color-tan: #e9dfd0;
+  --color-line: rgb(31 26 21 / 0.09);
+  --color-ink: #1f1a15;
+  --color-ink-2: #5c5348;
+  --color-ink-3: #786f63;
+
+  /* Coklat espresso dari latar lencana, kuningan dari emasnya */
+  --color-espresso: #231912;
+  --color-espresso-2: #33251a;
+  --color-espresso-3: #4a3726;
+  --color-brass: #c9a35a;
+  --color-brass-ink: #86621f;
+  --color-cream: #f3ead9;
+
+  --color-pos: #2f7d4f;
+  --color-neg: #b93b34;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html, body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body { min-height: 100dvh; }
+
+.tnum { font-variant-numeric: lining-nums tabular-nums; }
+
+/* Tepi sobekan nota — tanda khas Badak Haircut pada QRIS dan struk */
+.nota-edge {
+  --r: 5px;
+  -webkit-mask:
+    radial-gradient(var(--r) at 50% 0, #0000 98%, #000) 50% 0 / calc(2 * var(--r) + 10px) 51% repeat-x,
+    radial-gradient(var(--r) at 50% 100%, #0000 98%, #000) 50% 100% / calc(2 * var(--r) + 10px) 51% repeat-x;
+          mask:
+    radial-gradient(var(--r) at 50% 0, #0000 98%, #000) 50% 0 / calc(2 * var(--r) + 10px) 51% repeat-x,
+    radial-gradient(var(--r) at 50% 100%, #0000 98%, #000) 50% 100% / calc(2 * var(--r) + 10px) 51% repeat-x;
+}
+
+.enter { animation: enter 360ms var(--ease-out) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .enter { animation: none; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+}
