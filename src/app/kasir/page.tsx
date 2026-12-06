@@ -2,12 +2,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { collection, onSnapshot, query, Timestamp, where } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { AlertTriangle, Camera, Gift, Images, LayoutDashboard, RotateCcw, Users } from "lucide-react";
-import { db, storage } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
 import { ambilLayanan, ambilSettings, batalkanOrder, konfirmasiLunas } from "@/lib/data";
 import { angka, awalHari, isoHari, jam, rupiah, tampilWa } from "@/lib/format";
-import { kompresFoto } from "@/lib/image";
+import { blobKeDataUrl, kompresFoto } from "@/lib/image";
 import { kasirNav } from "@/lib/nav";
 import { useStaff } from "@/lib/useStaff";
 import type { Layanan, Order, Settings } from "@/lib/types";
@@ -192,13 +191,7 @@ function SheetKonfirmasi({
     setErr("");
     try {
       setProses("upload");
-      const urls = await Promise.all(
-        foto.map(async (b, i) => {
-          const r = ref(storage, `galeri/${order.wa}/${order.id}/${i + 1}.jpg`);
-          await uploadBytes(r, b!, { contentType: "image/jpeg" });
-          return getDownloadURL(r);
-        }),
-      );
+      const urls = await Promise.all(foto.map((b) => blobKeDataUrl(b!)));
       setProses("simpan");
       await konfirmasiLunas({
         order,
@@ -318,7 +311,7 @@ function SheetKonfirmasi({
       <div className="mt-6 grid grid-cols-[auto_1fr] gap-2">
         <Button variant="danger" onClick={() => setBatal(true)} disabled={!!proses}>Batalkan</Button>
         <Button size="lg" onClick={sukses} disabled={!lengkap} loading={!!proses}>
-          {proses === "upload" ? "Mengunggah foto" : proses === "simpan" ? "Menyimpan" : "Sukses, sudah dibayar"}
+          {proses === "upload" ? "Memproses foto" : proses === "simpan" ? "Menyimpan" : "Sukses, sudah dibayar"}
         </Button>
       </div>
       {!lengkap && !proses && (
