@@ -70,6 +70,14 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['salt', 'hash']);
     }
 
+    // Titipan sementara token login Google untuk aplikasi Android (ID acak 32 karakter)
+    match /authCodes/{id} {
+      allow get, delete: if id.size() == 32;
+      allow create: if signedIn() && id.size() == 32
+        && request.resource.data.keys().hasOnly(['idToken', 'at'])
+        && request.resource.data.idToken is string;
+    }
+
     // Undangan staf untuk login Google (ID dokumen = email huruf kecil)
     match /undangan/{email} {
       allow get: if signedIn() && request.auth.token.email.lower() == email;
