@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Capacitor } from "@capacitor/core";
+import { isNative } from "@/lib/native";
 import { QrCode, Wallet } from "lucide-react";
 import { ambilPromoAktif } from "@/lib/data";
 import type { Promo } from "@/lib/types";
@@ -16,7 +16,7 @@ export default function Beranda() {
 
   useEffect(() => {
     // Di aplikasi Android (AAB) langsung ke layar kasir
-    if (Capacitor.isNativePlatform()) {
+    if (isNative()) {
       router.replace("/kasir/");
       return;
     }
