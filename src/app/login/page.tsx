@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Capacitor } from "@capacitor/core";
+import { isNative } from "@/lib/native";
 import {
   GoogleAuthProvider, signInWithEmailAndPassword, signInWithPopup, signOut, type User,
 } from "firebase/auth";
@@ -38,7 +38,7 @@ function Login() {
   const [loading, setLoading] = useState<"" | "email" | "google">("");
   const [native, setNative] = useState(false);
 
-  useEffect(() => setNative(Capacitor.isNativePlatform()), []);
+  useEffect(() => setNative(isNative()), []);
 
   const lanjut = async (user: User) => {
     const staf = await ambilStaf(user);
