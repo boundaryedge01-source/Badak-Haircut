@@ -1,4 +1,4 @@
-name: Build Android (AAB + APK)
+name: Build Android APK
 
 on:
   workflow_dispatch:
@@ -41,6 +41,8 @@ jobs:
         run: |
           npx cap add android
           npx cap sync android
+          # izin kamera untuk foto rambut + izin notifikasi
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />#' android/app/src/main/AndroidManifest.xml
 
       - name: Versi aplikasi
         run: |
@@ -67,41 +69,37 @@ jobs:
             sed -i -E 's/#[0-9A-Fa-f]{6,8}/#231912/' $RES/values/ic_launcher_background.xml
           fi
 
-      - name: Build AAB & APK
+      - name: Build APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew bundleRelease assembleRelease --no-daemon
+          ./gradlew assembleRelease --no-daemon
 
-      - name: Tanda tangan (signing)
-        if: env.HAS_KEYSTORE == 'true'
+      - name: Tanda tangan APK
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE" | base64 -d > release.keystore
           mkdir -p dist
-          # AAB untuk Play Store
-          cp android/app/build/outputs/bundle/release/app-release.aab dist/badak-haircut.aab
-          jarsigner -keystore release.keystore -storepass "$KS_PASS" -keypass "$KEY_PASS" \
-            -sigalg SHA256withRSA -digestalg SHA-256 dist/badak-haircut.aab "$KEY_ALIAS"
-          # APK untuk dipasang langsung di HP kasir
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > release.keystore
+          else
+            # Belum ada keystore sendiri: buat otomatis supaya APK tetap bisa dipasang
+            KS_PASS=badak123456; KEY_PASS=badak123456; KEY_ALIAS=badak
+            keytool -genkeypair -keystore release.keystore -alias badak -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass $KS_PASS -keypass $KEY_PASS -dname "CN=Badak Haircut, O=Badak Haircut, C=ID"
+          fi
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           $BT/zipalign -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk dist/aligned.apk
           $BT/apksigner sign --ks release.keystore --ks-pass pass:"$KS_PASS" --ks-key-alias "$KEY_ALIAS" \
             --key-pass pass:"$KEY_PASS" --out dist/badak-haircut.apk dist/aligned.apk
-          rm dist/aligned.apk release.keystore
-
-      - name: Kumpulkan hasil tanpa signing
-        if: env.HAS_KEYSTORE != 'true'
-        run: |
-          mkdir -p dist
-          cp android/app/build/outputs/bundle/release/app-release.aab dist/badak-haircut-unsigned.aab
-          cp android/app/build/outputs/apk/release/app-release-unsigned.apk dist/badak-haircut-unsigned.apk
+          $BT/apksigner verify dist/badak-haircut.apk
+          rm dist/aligned.apk
+          rm release.keystore
 
       - uses: actions/upload-artifact@v4
         with:
-          name: badak-haircut-android-${{ github.run_number }}
+          name: Badak-Haircut-APK-${{ github.run_number }}
           path: dist/*
