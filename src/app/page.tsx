@@ -11,6 +11,8 @@ import { Logo } from "@/components/ui";
 export default function Beranda() {
   const router = useRouter();
   const [promo, setPromo] = useState<Promo[]>([]);
+  const [bukaKode, setBukaKode] = useState(false);
+  const [kode, setKode] = useState("");
 
   useEffect(() => {
     // Di aplikasi Android (AAB) langsung ke layar kasir
@@ -35,15 +37,37 @@ export default function Beranda() {
 
       <div className="md:space-y-6">
       <div className="enter mt-10 space-y-2 md:mt-0">
-        <div className="flex items-center gap-4 rounded-2xl bg-white/6 p-4">
+        <button
+          type="button"
+          onClick={() => setBukaKode(!bukaKode)}
+          aria-expanded={bukaKode}
+          className="flex w-full items-center gap-4 rounded-2xl bg-white/6 p-4 text-left transition-colors duration-150 hover:bg-white/10"
+        >
           <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-brass text-espresso">
             <QrCode size={20} strokeWidth={1.5} />
           </div>
           <div>
             <p className="font-medium">Mau potong sekarang</p>
-            <p className="text-[13px] text-cream/60">Scan QR yang ada di meja kamu</p>
+            <p className="text-[13px] text-cream/60">Scan QR di meja, atau ketik kode meja</p>
           </div>
-        </div>
+        </button>
+        {bukaKode && (
+          <form
+            onSubmit={(e) => { e.preventDefault(); if (kode.trim()) router.push(`/pesan/?s=${encodeURIComponent(kode.trim().toUpperCase())}`); }}
+            className="flex gap-2 rounded-2xl bg-white/6 p-3"
+          >
+            <input
+              autoFocus
+              value={kode}
+              onChange={(e) => setKode(e.target.value)}
+              placeholder="Kode meja"
+              className="h-11 min-w-0 flex-1 rounded-xl bg-white/10 px-4 uppercase text-cream placeholder:normal-case placeholder:text-cream/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-brass"
+            />
+            <button type="submit" disabled={!kode.trim()} className="h-11 rounded-xl bg-brass px-5 font-medium text-espresso disabled:opacity-50">
+              Lanjut
+            </button>
+          </form>
+        )}
         <Link href="/poin/" className="flex items-center gap-4 rounded-2xl bg-white/6 p-4 transition-colors duration-150 hover:bg-white/10">
           <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 text-brass">
             <Wallet size={20} strokeWidth={1.5} />
