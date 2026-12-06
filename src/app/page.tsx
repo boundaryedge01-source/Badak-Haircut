@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 import { isNative } from "@/lib/native";
 import { QrCode, Wallet } from "lucide-react";
 import { ambilPromoAktif } from "@/lib/data";
@@ -11,17 +13,26 @@ import { Logo } from "@/components/ui";
 export default function Beranda() {
   const router = useRouter();
   const [promo, setPromo] = useState<Promo[]>([]);
+  const [web, setWeb] = useState(false);
   const [bukaKode, setBukaKode] = useState(false);
   const [kode, setKode] = useState("");
 
   useEffect(() => {
-    // Di aplikasi Android (AAB) langsung ke layar kasir
+    // Di aplikasi Android: tanpa layar customer, langsung ke kasir (sudah login) atau login staf
     if (isNative()) {
-      router.replace("/kasir/");
-      return;
+      return onAuthStateChanged(auth, (u) => router.replace(u ? "/kasir/" : "/login/"));
     }
+    setWeb(true);
     ambilPromoAktif().then(setPromo).catch(() => {});
   }, [router]);
+
+  if (!web) {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-espresso">
+        <Logo size={160} />
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-dvh bg-espresso px-5 pb-8 pt-[max(48px,env(safe-area-inset-top))] text-cream md:px-10 md:py-12">
