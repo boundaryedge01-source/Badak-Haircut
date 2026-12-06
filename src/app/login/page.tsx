@@ -8,6 +8,7 @@ import {
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { ambilStaf } from "@/lib/staff";
+import { googleDariAplikasi, googleUntukAplikasi, kodeApp } from "@/lib/appLogin";
 import { Button, Field, Input, Logo, Spinner } from "@/components/ui";
 
 export default function Page() {
@@ -29,6 +30,37 @@ function GoogleIcon() {
   );
 }
 
+function UntukApp({ id }: { id: string }) {
+  const [st, setSt] = useState<"siap" | "proses" | "ok" | "gagal">("siap");
+  const [err, setErr] = useState("");
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center px-5 text-center">
+      <Logo size={96} />
+      <h1 className="mt-5 font-display text-[26px]">{st === "ok" ? "Berhasil masuk" : "Masuk ke aplikasi"}</h1>
+      {st === "ok" ? (
+        <p className="mt-2 text-sm text-ink-2">Kembali ke aplikasi Badak Haircut. Halaman ini boleh ditutup.</p>
+      ) : (
+        <>
+          <p className="mt-2 text-sm text-ink-2">Pilih akun Google yang sudah didaftarkan admin sebagai staf.</p>
+          <Button variant="secondary" size="lg" className="mt-6 w-full" loading={st === "proses"} onClick={async () => {
+            setErr(""); setSt("proses");
+            try { await googleUntukAplikasi(id); setSt("ok"); }
+            catch (e) {
+              const c = (e as { code?: string }).code;
+              setErr(c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request" ? "" : "Login Google gagal, coba lagi");
+              setSt("gagal");
+            }
+          }}>
+            {st !== "proses" && <GoogleIcon />}
+            Lanjutkan dengan Google
+          </Button>
+          {err && <p className="mt-3 text-[13px] text-neg">{err}</p>}
+        </>
+      )}
+    </main>
+  );
+}
+
 function Login() {
   const router = useRouter();
   const params = useSearchParams();
@@ -39,6 +71,7 @@ function Login() {
   const [native, setNative] = useState(false);
 
   useEffect(() => setNative(isNative()), []);
+  const appId = kodeApp(params.get("app"));
 
   const lanjut = async (user: User) => {
     const staf = await ambilStaf(user);
@@ -58,6 +91,7 @@ function Login() {
   const pesanError = (e: unknown) => {
     const code = (e as { code?: string }).code ?? (e as Error).message;
     if (code === "bukan-staf") return "Akun ini belum didaftarkan admin sebagai staf";
+    if (code === "waktu-habis") return "Waktu habis. Coba lagi, lalu selesaikan login Google di browser";
     if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return "";
     if (code === "auth/unauthorized-domain") return "Domain website belum diizinkan di Firebase Authentication";
     if (code === "auth/operation-not-allowed") return "Login Google belum diaktifkan di Firebase";
@@ -79,15 +113,21 @@ function Login() {
   const masukGoogle = async () => {
     setErr(""); setLoading("google");
     try {
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: "select_account" });
-      const cred = await signInWithPopup(auth, provider);
-      await lanjut(cred.user);
+      if (native) {
+        await lanjut(await googleDariAplikasi());
+      } else {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        const cred = await signInWithPopup(auth, provider);
+        await lanjut(cred.user);
+      }
     } catch (e) {
       setErr(pesanError(e));
       setLoading("");
     }
   };
+
+  if (appId && !native) return <UntukApp id={appId} />;
 
   return (
     <main className="min-h-dvh md:grid md:grid-cols-2">
@@ -104,12 +144,13 @@ function Login() {
           <p className="mt-1 text-sm text-ink-2">Kasir dan admin Badak Haircut</p>
         </div>
 
-        {!native && (
+        {(
           <>
             <Button variant="secondary" size="lg" className="w-full" loading={loading === "google"} disabled={!!loading} onClick={masukGoogle}>
               {loading !== "google" && <GoogleIcon />}
               Lanjutkan dengan Google
             </Button>
+            {native && loading === "google" && <p className="mt-2 text-center text-[13px] text-ink-3">Selesaikan login di browser, lalu kembali ke aplikasi ini.</p>}
             <div className="my-6 flex items-center gap-3 text-[13px] text-ink-3">
               <span className="h-px flex-1 bg-line" /> atau dengan email <span className="h-px flex-1 bg-line" />
             </div>
