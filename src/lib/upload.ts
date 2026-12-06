@@ -1,12 +1,9 @@
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { storage } from "./firebase";
-import { kompresFoto } from "./image";
+import { blobKeDataUrl, kompresFoto } from "./image";
 
-/** Upload gambar publik (layanan, promo, QRIS) ke folder `publik/` */
+/** Gambar layanan, promo, QRIS: dikompres lalu disimpan sebagai teks di Firestore (tanpa Firebase Storage) */
 export async function uploadPublik(folder: string, file: File, kompres = true) {
-  const blob = kompres ? await kompresFoto(file, 1600, 0.85) : file;
-  const ext = kompres ? "jpg" : file.name.split(".").pop() || "png";
-  const r = ref(storage, `publik/${folder}/${Date.now()}.${ext}`);
-  await uploadBytes(r, blob, { contentType: kompres ? "image/jpeg" : file.type });
-  return getDownloadURL(r);
+  const qris = folder === "qris";
+  const blob = await kompresFoto(file, qris ? 1000 : 640, qris ? 0.9 : 0.7);
+  if (blob.size > 700 * 1024) throw new Error("Gambar terlalu besar, pakai gambar lain");
+  return blobKeDataUrl(blob);
 }
