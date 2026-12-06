@@ -2,60 +2,94 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
 
 jobs:
-  android:
+  build:
     runs-on: ubuntu-latest
     env:
-      NEXT_PUBLIC_FIREBASE_API_KEY: ${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}
-      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ secrets.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
-      NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
-      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ secrets.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
-      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
-      NEXT_PUBLIC_FIREBASE_APP_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_APP_ID }}
-      NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
       VERSION_CODE: ${{ github.run_number }}
-      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      SITE_URL: https://badak-haircut.vercel.app
 
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 20
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
+      # Aplikasi hanya "bungkus" yang membuka website Vercel. Dibuat di folder terpisah
+      # supaya tidak bergantung pada project web dan tidak butuh secret Firebase.
+      - name: Install Capacitor
+        run: |
+          mkdir wrapper && cd wrapper
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
 
-      - name: Build website (static export ke folder out/)
-        run: npm run build
+      - name: Config Capacitor (app memuat situs Vercel di dalam WebView)
+        working-directory: wrapper
+        run: |
+          mkdir -p www
+          echo '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#231912;color:#f3ead9;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0"><p>Tidak ada koneksi internet</p>' > www/index.html
+          cat > capacitor.config.json <<JSON
+          {
+            "appId": "id.badakhaircut.kasir",
+            "appName": "Badak Haircut",
+            "webDir": "www",
+            "backgroundColor": "#1c150f",
+            "appendUserAgent": "BadakApp",
+            "server": {
+              "url": "${SITE_URL}",
+              "androidScheme": "https",
+              "cleartext": false
+            }
+          }
+          JSON
+          cat capacitor.config.json
 
-      - name: Siapkan project Android
+      - name: Tambah platform Android
+        working-directory: wrapper
         run: |
           npx cap add android
           npx cap sync android
-          # izin kamera untuk foto rambut + izin notifikasi
-          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />#' android/app/src/main/AndroidManifest.xml
+          grep -n "url" android/app/src/main/assets/capacitor.config.json
+
+      - name: Izin kamera dan notifikasi
+        working-directory: wrapper
+        run: |
+          python3 - <<'PY'
+          p='android/app/src/main/AndroidManifest.xml'
+          s=open(p).read()
+          perms='''
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-feature android:name="android.hardware.camera" android:required="false" />
+          '''
+          j=s.index('</manifest>')
+          s=s[:j]+perms+s[j:]
+          open(p,'w').write(s)
+          PY
 
       - name: Versi aplikasi
+        working-directory: wrapper
         run: |
-          sed -i -E "s/versionCode [0-9]+/versionCode ${VERSION_CODE}/" android/app/build.gradle
-          sed -i -E "s/versionName \"[^\"]+\"/versionName \"1.0.${VERSION_CODE}\"/" android/app/build.gradle
+          sed -i "s/versionCode 1/versionCode ${VERSION_CODE}/; s/versionName \"1.0\"/versionName \"1.0.${VERSION_CODE}\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
 
       - name: Ikon aplikasi dari logo
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
-          RES=android/app/src/main/res
+          RES=wrapper/android/app/src/main/res
+          rm -f $RES/mipmap-anydpi-v26/ic_launcher*.xml
+          rm -f $RES/drawable-v24/ic_launcher_foreground.xml $RES/drawable/ic_launcher_background.xml
           declare -A LEGACY=( [mdpi]=48 [hdpi]=72 [xhdpi]=96 [xxhdpi]=144 [xxxhdpi]=192 )
           for d in "${!LEGACY[@]}"; do
             s=${LEGACY[$d]}; f=$(( s * 108 / 48 )); inner=$(( f * 60 / 100 ))
+            mkdir -p $RES/mipmap-$d
             convert public/logo.png -resize ${s}x${s} -background "#231912" -gravity center -extent ${s}x${s} $RES/mipmap-$d/ic_launcher.png
             convert public/logo.png -resize ${s}x${s} -background "#231912" -gravity center -extent ${s}x${s} $RES/mipmap-$d/ic_launcher_round.png
             convert public/logo.png -resize ${inner}x${inner} -background none -gravity center -extent ${f}x${f} $RES/mipmap-$d/ic_launcher_foreground.png
@@ -65,12 +99,9 @@ jobs:
             m=$(( (w < h ? w : h) * 40 / 100 ))
             convert public/logo.png -resize ${m}x${m} -background "#231912" -gravity center -extent ${w}x${h} $f
           done
-          if [ -f $RES/values/ic_launcher_background.xml ]; then
-            sed -i -E 's/#[0-9A-Fa-f]{6,8}/#231912/' $RES/values/ic_launcher_background.xml
-          fi
 
       - name: Build APK
-        working-directory: android
+        working-directory: wrapper/android
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
@@ -86,18 +117,16 @@ jobs:
           if [ -n "$KEYSTORE" ]; then
             echo "$KEYSTORE" | base64 -d > release.keystore
           else
-            # Belum ada keystore sendiri: buat otomatis supaya APK tetap bisa dipasang
             KS_PASS=badak123456; KEY_PASS=badak123456; KEY_ALIAS=badak
             keytool -genkeypair -keystore release.keystore -alias badak -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass $KS_PASS -keypass $KEY_PASS -dname "CN=Badak Haircut, O=Badak Haircut, C=ID"
           fi
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          $BT/zipalign -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk dist/aligned.apk
+          $BT/zipalign -f -p 4 wrapper/android/app/build/outputs/apk/release/app-release-unsigned.apk dist/aligned.apk
           $BT/apksigner sign --ks release.keystore --ks-pass pass:"$KS_PASS" --ks-key-alias "$KEY_ALIAS" \
             --key-pass pass:"$KEY_PASS" --out dist/badak-haircut.apk dist/aligned.apk
           $BT/apksigner verify dist/badak-haircut.apk
-          rm dist/aligned.apk
-          rm release.keystore
+          rm dist/aligned.apk release.keystore
 
       - uses: actions/upload-artifact@v4
         with:
