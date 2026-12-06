@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { Splash } from "@/components/Splash";
 import { isNative } from "@/lib/native";
 import { QrCode, Wallet } from "lucide-react";
 import { ambilPromoAktif } from "@/lib/data";
@@ -20,19 +21,20 @@ export default function Beranda() {
   useEffect(() => {
     // Di aplikasi Android: tanpa layar customer, langsung ke kasir (sudah login) atau login staf
     if (isNative()) {
-      return onAuthStateChanged(auth, (u) => router.replace(u ? "/kasir/" : "/login/"));
+      // tahan layar pembuka sampai animasi selesai, lalu ke tujuan
+      const mulai = Date.now();
+      let t: ReturnType<typeof setTimeout>;
+      const off = onAuthStateChanged(auth, (u) => {
+        clearTimeout(t);
+        t = setTimeout(() => router.replace(u ? "/kasir/" : "/login/"), Math.max(0, 2300 - (Date.now() - mulai)));
+      });
+      return () => { off(); clearTimeout(t); };
     }
     setWeb(true);
     ambilPromoAktif().then(setPromo).catch(() => {});
   }, [router]);
 
-  if (!web) {
-    return (
-      <main className="grid min-h-dvh place-items-center bg-espresso">
-        <Logo size={160} />
-      </main>
-    );
-  }
+  if (!web) return <Splash />;
 
   return (
     <main className="min-h-dvh bg-espresso px-5 pb-8 pt-[max(48px,env(safe-area-inset-top))] text-cream md:px-10 md:py-12">
