@@ -1,7 +1,6 @@
 import { initializeApp, getApps, getApp, type FirebaseOptions } from "firebase/app";
 import { getAuth, type Auth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
 
 export const firebaseConfig: FirebaseOptions = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -17,4 +16,3 @@ export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 // walau Environment Variables belum terbaca saat prerender.
 export const auth: Auth = typeof window !== "undefined" ? getAuth(app) : (null as unknown as Auth);
 export const db = getFirestore(app);
-export const storage = getStorage(app);
