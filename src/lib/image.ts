@@ -1,5 +1,5 @@
-/** Kecilkan foto dari kamera HP (bisa 5–10 MB) jadi JPEG ±200 KB sebelum upload */
-export async function kompresFoto(file: File, sisiMaks = 1280, kualitas = 0.8): Promise<Blob> {
+/** Kecilkan foto dari kamera HP (bisa 5–10 MB) jadi JPEG ±60 KB (disimpan langsung di Firestore) */
+export async function kompresFoto(file: File, sisiMaks = 800, kualitas = 0.65): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((res, rej) => {
@@ -19,4 +19,14 @@ export async function kompresFoto(file: File, sisiMaks = 1280, kualitas = 0.8): 
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** Ubah gambar jadi teks data:image/... supaya bisa disimpan di dokumen Firestore */
+export function blobKeDataUrl(b: Blob): Promise<string> {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result as string);
+    r.onerror = () => rej(new Error("Gagal membaca gambar"));
+    r.readAsDataURL(b);
+  });
 }
