@@ -54,7 +54,7 @@ function Pesan() {
       setSales(sl);
     });
     try {
-      const simpan = localStorage.getItem(KUNCI_ORDER);
+      const simpan = sessionStorage.getItem(KUNCI_ORDER);
       if (simpan) setOrderId(simpan);
     } catch {}
   }, [kodeSales]);
@@ -87,7 +87,7 @@ function Pesan() {
   const diskon = voucher ? hitungDiskon(voucher, subtotal) : 0;
 
   const pesanBaru = () => {
-    try { localStorage.removeItem(KUNCI_ORDER); } catch {}
+    try { sessionStorage.removeItem(KUNCI_ORDER); } catch {}
     setOrderId(null); setOrder(null); setKeranjang({}); setVoucher(null);
     setHadiahPilih(null); setSetuju(false); setStep("layanan");
   };
@@ -197,7 +197,7 @@ function Pesan() {
               createdAt: serverTimestamp(),
             };
             const ref = await addDoc(collection(db, "orders"), data);
-            try { localStorage.setItem(KUNCI_ORDER, ref.id); } catch {}
+            try { sessionStorage.setItem(KUNCI_ORDER, ref.id); } catch {}
             if (typeof Notification !== "undefined" && Notification.permission === "default")
               Notification.requestPermission().catch(() => {});
             setOrderId(ref.id);
@@ -594,6 +594,7 @@ const QRIS_DEMO = "/qris-demo.svg";
 
 function LayarBayar({ order, settings, onBaru }: { order: Order; settings: Settings; onBaru: () => void }) {
   const qris = settings.qrisUrl || QRIS_DEMO;
+  const [zoom, setZoom] = useState(false);
   const unduhQris = useCallback(async () => {
     try {
       const r = await fetch(qris);
@@ -680,7 +681,17 @@ function LayarBayar({ order, settings, onBaru }: { order: Order; settings: Setti
         {qris ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={qris} alt="QRIS Badak Haircut" className="mx-auto w-full max-w-[280px] rounded-lg" />
+            <button type="button" onClick={() => setZoom(true)} className="mx-auto block w-full max-w-[280px]" aria-label="Perbesar QRIS">
+              <img src={qris} alt="QRIS Badak Haircut" className="w-full rounded-lg" />
+            </button>
+            <p className="mt-2 text-center text-[13px] text-ink-3">Ketuk QRIS untuk memperbesar</p>
+            {zoom && (
+              <div onClick={() => setZoom(false)} className="fixed inset-0 z-50 flex cursor-zoom-out flex-col items-center justify-center bg-white p-4">
+                <img src={qris} alt="QRIS diperbesar" className="max-h-[80dvh] w-full max-w-[460px] object-contain" />
+                <p className="tnum mt-3 text-lg font-medium text-ink">{rupiah(order.total)}</p>
+                <p className="mt-1 text-[13px] text-ink-3">Ketuk di mana saja untuk menutup</p>
+              </div>
+            )}
             {!settings.qrisUrl && (
               <p className="mt-2 text-center text-[12px] font-medium text-neg">QRIS contoh, belum bisa dipakai membayar</p>
             )}
