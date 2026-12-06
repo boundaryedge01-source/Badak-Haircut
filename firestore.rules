@@ -39,6 +39,13 @@ service cloud.firestore {
     match /staff/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow list, write: if isAdmin();
+      // Admin pertama (hanya sekali, selama pengaturan awal belum selesai)
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && !exists(/databases/$(database)/documents/config/setup)
+        && request.resource.data.keys().hasOnly(['nama', 'email', 'role'])
+        && request.resource.data.role == 'admin'
+        && request.resource.data.email == request.auth.token.email.lower();
       // Login Google pertama: aktif sendiri bila emailnya diundang admin
       allow create: if signedIn() && request.auth.uid == uid
         && request.auth.token.email_verified == true
@@ -46,6 +53,21 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['nama', 'email', 'role'])
         && request.resource.data.email == request.auth.token.email.lower()
         && request.resource.data.role == get(/databases/$(database)/documents/undangan/$(request.auth.token.email.lower())).data.role;
+    }
+
+    // Pengaturan awal: admin pertama + PIN admin (hash)
+    match /config/setup {
+      allow get: if true;
+      allow create: if signedIn()
+        && !exists(/databases/$(database)/documents/config/setup)
+        && existsAfter(staffDoc()) && getAfter(staffDoc()).data.role == 'admin';
+    }
+    match /config/pin {
+      allow read, update: if isAdmin();
+      allow create: if signedIn()
+        && !exists(/databases/$(database)/documents/config/setup)
+        && existsAfter(staffDoc()) && getAfter(staffDoc()).data.role == 'admin'
+        && request.resource.data.keys().hasOnly(['salt', 'hash']);
     }
 
     // Undangan staf untuk login Google (ID dokumen = email huruf kecil)
