@@ -5,7 +5,8 @@ import { Capacitor } from "@capacitor/core";
 import {
   GoogleAuthProvider, signInWithEmailAndPassword, signInWithPopup, signOut, type User,
 } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { doc, getDoc } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
 import { ambilStaf } from "@/lib/staff";
 import { Button, Field, Input, Logo, Spinner } from "@/components/ui";
 
@@ -42,6 +43,11 @@ function Login() {
   const lanjut = async (user: User) => {
     const staf = await ambilStaf(user);
     if (!staf) {
+      const setup = await getDoc(doc(db, "config", "setup"));
+      if (!setup.exists()) {
+        router.replace("/setup/");
+        return;
+      }
       await signOut(auth);
       throw new Error("bukan-staf");
     }
