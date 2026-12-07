@@ -200,6 +200,7 @@ function Pesan() {
             const ref = await addDoc(collection(db, "orders"), data);
             try { sessionStorage.setItem(KUNCI_ORDER, ref.id); } catch {}
             siapkanNotif();
+            fetch("/api/push/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId: ref.id }), keepalive: true }).catch(() => {});
             setOrderId(ref.id);
           }}
         />
