@@ -24,11 +24,19 @@ jobs:
 
       # Aplikasi hanya "bungkus" yang membuka website Vercel. Dibuat di folder terpisah
       # supaya tidak bergantung pada project web dan tidak butuh secret Firebase.
+      - name: Cek google-services.json (untuk notifikasi saat aplikasi ditutup)
+        id: gs
+        env:
+          GS: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GS" ]; then echo "ada=true" >> $GITHUB_OUTPUT; else echo "ada=false" >> $GITHUB_OUTPUT; fi
+
       - name: Install Capacitor
         run: |
           mkdir wrapper && cd wrapper
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/browser@6 @capacitor/local-notifications@6
+          if [ "${{ steps.gs.outputs.ada }}" = "true" ]; then npm install @capacitor/push-notifications@6; fi
 
       - name: Config Capacitor (app memuat situs Vercel di dalam WebView)
         working-directory: wrapper
@@ -60,6 +68,21 @@ jobs:
           npx cap add android
           npx cap sync android
           grep -n "url" android/app/src/main/assets/capacitor.config.json
+
+      - name: Pasang google-services.json
+        if: steps.gs.outputs.ada == 'true'
+        working-directory: wrapper
+        env:
+          GS: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if printf '%s' "$GS" | head -c 20 | tr -d ' \r\n' | grep -q '^{'; then
+            printf '%s' "$GS" > android/app/google-services.json
+          else
+            printf '%s' "$GS" | tr -d ' \r\n"' | base64 -di > android/app/google-services.json || { echo "::error::Secret GOOGLE_SERVICES_JSON_BASE64 isinya salah. Isi dengan isi file google-services.json (teks yang diawali tanda {) atau versi base64-nya."; exit 1; }
+          fi
+          python3 -c "import json;d=json.load(open('android/app/google-services.json'));print('package:',[c['client_info']['android_client_info']['package_name'] for c in d['client']])"
+          grep -q "google-services" android/build.gradle || sed -i "s#dependencies {#dependencies {\n        classpath 'com.google.gms:google-services:4.4.2'#" android/build.gradle
+          grep -n "google-services" android/build.gradle android/app/build.gradle
 
       - name: Izin kamera dan notifikasi
         working-directory: wrapper
