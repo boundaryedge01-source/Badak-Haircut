@@ -10,6 +10,7 @@ import { blobKeDataUrl, kompresFoto } from "@/lib/image";
 import { kasirNav } from "@/lib/nav";
 import { useStaff } from "@/lib/useStaff";
 import { beritahuNotif, siapkanNotif } from "@/lib/notif";
+import { daftarkanPush, pushAktif } from "@/lib/push";
 import type { Layanan, Order, Settings } from "@/lib/types";
 import { StaffShell } from "@/components/StaffShell";
 import { GaleriCustomer } from "@/components/GaleriCustomer";
@@ -24,8 +25,10 @@ export default function KasirAntrean() {
   const [layanan, setLayanan] = useState<Layanan[]>([]);
   const jumlahLama = useRef<number | null>(null);
   const [hasilTes, setHasilTes] = useState("");
+  const [hasilPush, setHasilPush] = useState("");
 
   useEffect(() => { siapkanNotif(); }, []);
+  useEffect(() => { if (user) daftarkanPush(user.uid).then(setHasilPush); }, [user]);
 
   useEffect(() => {
     if (loading) return;
@@ -35,7 +38,8 @@ export default function KasirAntrean() {
       const list = s.docs
         .map((d) => ({ ...(d.data() as Omit<Order, "id">), id: d.id }))
         .sort((a, b) => (a.createdAt?.toMillis() ?? 0) - (b.createdAt?.toMillis() ?? 0));
-      if (jumlahLama.current !== null && list.length > jumlahLama.current) {
+      // dorong (FCM) yang menampilkan notifikasi saat aplikasi di latar belakang; di layar depan pakai notifikasi lokal
+      if (jumlahLama.current !== null && list.length > jumlahLama.current && (!pushAktif() || document.visibilityState === "visible")) {
         const baru = list[list.length - 1];
         beritahuNotif("order", "Transaksi baru", `${baru.nama} · ${rupiah(baru.total)} · Meja ${baru.meja || "-"}`);
       }
@@ -60,10 +64,9 @@ export default function KasirAntrean() {
       title="Antrean pembayaran"
       actions={
         <>
-          {hasilTes && <span className="hidden max-w-[220px] truncate text-[13px] text-ink-3 md:inline">{hasilTes}</span>}
           <button
             type="button"
-            onClick={async () => setHasilTes(await beritahuNotif("order", "Tes notifikasi", "Kalau ini muncul dan berbunyi, notifikasi sudah aktif"))}
+            onClick={async () => { const h = await beritahuNotif("order", "Tes notifikasi", "Kalau ini muncul dan berbunyi, notifikasi sudah aktif"); setHasilTes(`${h}. ${hasilPush}`); }}
             className="flex h-9 items-center gap-2 rounded-lg border border-line px-3 text-sm text-ink-2 hover:bg-raised"
           >
             <Bell size={16} strokeWidth={1.5} /> Tes bunyi
@@ -76,6 +79,7 @@ export default function KasirAntrean() {
         </>
       }
     >
+      {hasilTes && <p className="mb-3 rounded-lg bg-raised px-3 py-2 text-[13px] text-ink-2">{hasilTes}</p>}
       {loading || !antrean ? (
         <Spinner />
       ) : (
