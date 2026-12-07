@@ -9,6 +9,7 @@ import { angka, awalHari, isoHari, jam, rupiah, tampilWa } from "@/lib/format";
 import { blobKeDataUrl, kompresFoto } from "@/lib/image";
 import { kasirNav } from "@/lib/nav";
 import { useStaff } from "@/lib/useStaff";
+import { beritahuNotif, siapkanNotif } from "@/lib/notif";
 import type { Layanan, Order, Settings } from "@/lib/types";
 import { StaffShell } from "@/components/StaffShell";
 import { GaleriCustomer } from "@/components/GaleriCustomer";
@@ -23,6 +24,8 @@ export default function KasirAntrean() {
   const [layanan, setLayanan] = useState<Layanan[]>([]);
   const jumlahLama = useRef<number | null>(null);
 
+  useEffect(() => { siapkanNotif(); }, []);
+
   useEffect(() => {
     if (loading) return;
     ambilSettings().then(setSettings);
@@ -31,7 +34,10 @@ export default function KasirAntrean() {
       const list = s.docs
         .map((d) => ({ ...(d.data() as Omit<Order, "id">), id: d.id }))
         .sort((a, b) => (a.createdAt?.toMillis() ?? 0) - (b.createdAt?.toMillis() ?? 0));
-      if (jumlahLama.current !== null && list.length > jumlahLama.current) bunyi();
+      if (jumlahLama.current !== null && list.length > jumlahLama.current) {
+        const baru = list[list.length - 1];
+        beritahuNotif("order", "Transaksi baru", `${baru.nama} · ${rupiah(baru.total)} · Meja ${baru.meja || "-"}`);
+      }
       jumlahLama.current = list.length;
       setAntrean(list);
       setPilih((p) => (p ? list.find((x) => x.id === p.id) ?? null : null));
@@ -129,24 +135,6 @@ export default function KasirAntrean() {
       )}
     </StaffShell>
   );
-}
-
-function bunyi() {
-  try {
-    const ctx = new AudioContext();
-    [0, 0.18].forEach((t, i) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.frequency.value = i ? 1046 : 784;
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
-      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.16);
-      o.connect(g).connect(ctx.destination);
-      o.start(ctx.currentTime + t);
-      o.stop(ctx.currentTime + t + 0.2);
-    });
-    navigator.vibrate?.(120);
-  } catch {}
 }
 
 const LABEL_FOTO = ["Depan", "Samping", "Belakang"];
