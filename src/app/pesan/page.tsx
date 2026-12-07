@@ -1,4 +1,5 @@
 "use client";
+import { beritahuNotif, siapkanNotif } from "@/lib/notif";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -198,8 +199,7 @@ function Pesan() {
             };
             const ref = await addDoc(collection(db, "orders"), data);
             try { sessionStorage.setItem(KUNCI_ORDER, ref.id); } catch {}
-            if (typeof Notification !== "undefined" && Notification.permission === "default")
-              Notification.requestPermission().catch(() => {});
+            siapkanNotif();
             setOrderId(ref.id);
           }}
         />
@@ -209,14 +209,7 @@ function Pesan() {
 }
 
 function beritahu(o: Order) {
-  try { navigator.vibrate?.([80, 60, 80]); } catch {}
-  try {
-    if (typeof Notification !== "undefined" && Notification.permission === "granted")
-      new Notification("Pembayaran diterima", {
-        body: `Nota ${o.nota} · +${o.poinDidapat ?? 0} poin. Saldo poin kamu ${o.saldoPoin ?? 0}`,
-        icon: "/icon-192.png",
-      });
-  } catch {}
+  beritahuNotif("sukses", "Pembayaran diterima", `Nota ${o.nota} · +${o.poinDidapat ?? 0} poin. Saldo poin kamu ${o.saldoPoin ?? 0}`);
 }
 
 /* ---------- Kerangka ---------- */
