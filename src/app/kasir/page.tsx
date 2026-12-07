@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { collection, onSnapshot, query, Timestamp, where } from "firebase/firestore";
-import { AlertTriangle, Camera, Gift, Images, LayoutDashboard, RotateCcw, Users } from "lucide-react";
+import { AlertTriangle, Bell, Camera, Gift, Images, LayoutDashboard, RotateCcw, Users } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { ambilLayanan, ambilSettings, batalkanOrder, konfirmasiLunas } from "@/lib/data";
 import { angka, awalHari, isoHari, jam, rupiah, tampilWa } from "@/lib/format";
@@ -23,6 +23,7 @@ export default function KasirAntrean() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [layanan, setLayanan] = useState<Layanan[]>([]);
   const jumlahLama = useRef<number | null>(null);
+  const [hasilTes, setHasilTes] = useState("");
 
   useEffect(() => { siapkanNotif(); }, []);
 
@@ -58,11 +59,21 @@ export default function KasirAntrean() {
       onLogout={keluar}
       title="Antrean pembayaran"
       actions={
-        staff?.role === "admin" && (
-          <Link href="/admin/" className="hidden h-9 items-center gap-2 rounded-lg border border-line px-3 text-sm text-ink-2 hover:bg-raised sm:flex">
-            <LayoutDashboard size={16} strokeWidth={1.5} /> Admin
-          </Link>
-        )
+        <>
+          {hasilTes && <span className="hidden max-w-[220px] truncate text-[13px] text-ink-3 md:inline">{hasilTes}</span>}
+          <button
+            type="button"
+            onClick={async () => setHasilTes(await beritahuNotif("order", "Tes notifikasi", "Kalau ini muncul dan berbunyi, notifikasi sudah aktif"))}
+            className="flex h-9 items-center gap-2 rounded-lg border border-line px-3 text-sm text-ink-2 hover:bg-raised"
+          >
+            <Bell size={16} strokeWidth={1.5} /> Tes bunyi
+          </button>
+          {staff?.role === "admin" && (
+            <Link href="/admin/" className="hidden h-9 items-center gap-2 rounded-lg border border-line px-3 text-sm text-ink-2 hover:bg-raised sm:flex">
+              <LayoutDashboard size={16} strokeWidth={1.5} /> Admin
+            </Link>
+          )}
+        </>
       }
     >
       {loading || !antrean ? (
