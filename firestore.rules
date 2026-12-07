@@ -36,6 +36,14 @@ service cloud.firestore {
     match /mutasi_poin/{id} { allow read, write: if isStaff(); }
     match /counters/{id}    { allow read, write: if isStaff(); }
 
+    // Token HP kasir untuk notifikasi dorong (dibaca server lewat Admin SDK)
+    match /perangkat/{token} {
+      allow create, update: if isStaff()
+        && request.resource.data.keys().hasOnly(['token', 'uid', 'at'])
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if isStaff();
+    }
+
     match /staff/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow list, write: if isAdmin();
