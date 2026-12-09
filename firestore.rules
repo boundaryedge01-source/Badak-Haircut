@@ -21,6 +21,13 @@ service cloud.firestore {
         || (isStaff()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['terpakai'])
             && request.resource.data.terpakai == resource.data.terpakai + 1);
+
+      // Hitungan pemakaian per nomor WA (untuk batas "maks per customer")
+      match /pemakai/{wa} {
+        allow get: if true;
+        allow list: if isAdmin();
+        allow write: if isStaff();
+      }
     }
 
     // Saldo poin: customer cukup tahu nomor WA-nya sendiri
@@ -98,12 +105,24 @@ service cloud.firestore {
       allow list: if isStaff();
       allow create: if request.resource.data.status == 'menunggu'
         && request.resource.data.keys().hasOnly([
-             'status','wa','nama','salesKode','salesNama','meja','items','subtotal',
+             'status','tamu','wa','nama','salesKode','salesNama','meja','items','subtotal',
              'voucherKode','diskon','kodeUnik','total','redeem','createdAt'])
-        && request.resource.data.wa is string
-        && request.resource.data.wa.matches('^628[0-9]{7,12}$')
-        && request.resource.data.nama is string
-        && request.resource.data.nama.size() > 1 && request.resource.data.nama.size() <= 60
+        && (
+          // Customer biasa: nama + WA wajib
+          (request.resource.data.get('tamu', false) == false
+            && request.resource.data.wa is string
+            && request.resource.data.wa.matches('^628[0-9]{7,12}$')
+            && request.resource.data.nama is string
+            && request.resource.data.nama.size() > 1 && request.resource.data.nama.size() <= 60)
+          ||
+          // Tamu (lewati data): tanpa WA, tanpa voucher, tanpa tukar poin
+          (request.resource.data.tamu == true
+            && request.resource.data.wa == ''
+            && request.resource.data.nama == 'Tamu'
+            && request.resource.data.voucherKode == null
+            && request.resource.data.diskon == 0
+            && request.resource.data.redeem == null)
+        )
         && exists(/databases/$(database)/documents/sales/$(request.resource.data.salesKode))
         && request.resource.data.items is list
         && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 30
