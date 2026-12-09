@@ -104,7 +104,7 @@ export default function KasirAntrean() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="truncate font-medium">{o.nama}</p>
-                        <p className="tnum text-[13px] text-ink-3">{tampilWa(o.wa)}</p>
+                        <p className="tnum text-[13px] text-ink-3">{o.tamu ? "Tanpa data · tanpa poin" : tampilWa(o.wa)}</p>
                       </div>
                       <span className="tnum shrink-0 text-[13px] text-ink-3">{jam(o.createdAt)}</span>
                     </div>
@@ -115,7 +115,8 @@ export default function KasirAntrean() {
                       <div className="flex flex-wrap gap-1.5">
                         <Badge>Meja {o.meja}</Badge>
                         {o.redeem && <Badge tone="brass">Tukar poin</Badge>}
-                        {o.voucherKode && <Badge>Voucher</Badge>}
+                        {o.voucherKode && <Badge>Voucher {o.voucherKode}</Badge>}
+                        {o.tamu && <Badge tone="neg">Tamu</Badge>}
                       </div>
                       <p className="tnum text-xl font-medium">{rupiah(o.total)}</p>
                     </div>
@@ -233,7 +234,7 @@ function SheetKonfirmasi({
           )}
         </div>
         <p className="tnum mt-3 text-center text-[12px] text-ink-3">
-          {tampilWa(order.wa)} · Sales {order.salesNama} ({order.salesKode})
+          {order.tamu ? "Tamu (tanpa nama & WA, tanpa poin)" : tampilWa(order.wa)} · Sales {order.salesNama} ({order.salesKode})
         </p>
       </div>
 
@@ -244,6 +245,7 @@ function SheetKonfirmasi({
         </div>
       )}
 
+      {!order.tamu && (
       <button
         onClick={() => setLihatGaleri((v) => !v)}
         className="mt-4 flex w-full items-center justify-between rounded-xl border border-line bg-card px-4 py-3 text-sm"
@@ -251,7 +253,8 @@ function SheetKonfirmasi({
         <span className="flex items-center gap-2"><Images size={16} strokeWidth={1.5} className="text-ink-3" /> Riwayat gaya rambut</span>
         <span className="text-ink-3">{lihatGaleri ? "Tutup" : "Lihat"}</span>
       </button>
-      {lihatGaleri && <div className="mt-3"><GaleriCustomer wa={order.wa} /></div>}
+      )}
+      {lihatGaleri && !order.tamu && <div className="mt-3"><GaleriCustomer wa={order.wa} /></div>}
       </div>
 
       <div className="mt-5 md:mt-0">
