@@ -23,7 +23,7 @@ function Isi() {
     const today = orders.filter((o) => kunciHari(o) === hariIni);
     const omzet = orders.reduce((t, o) => t + o.total, 0);
     const komisi = rekapKomisi(orders).reduce((t, r) => t + r.komisi, 0);
-    const pelanggan = new Set(orders.map((o) => o.wa)).size;
+    const pelanggan = new Set(orders.map((o) => o.wa).filter(Boolean)).size; // tamu (tanpa WA) tidak dihitung
 
     const now = new Date();
     const jmlHari = now.getDate();
