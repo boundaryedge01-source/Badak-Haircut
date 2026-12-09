@@ -55,6 +55,40 @@ export function akhirHari(iso: string) {
   return new Date(y, m - 1, d, 23, 59, 59, 999);
 }
 
+/** Jam, menit & hari menurut WIB (Asia/Jakarta), tidak tergantung zona waktu HP */
+export function waktuWib(d = new Date()) {
+  const p = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23",
+  }).formatToParts(d);
+  const ambil = (t: string) => p.find((x) => x.type === t)?.value ?? "0";
+  const jamNum = Number(ambil("hour")) % 24;
+  const hari = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(ambil("weekday"));
+  return { menit: jamNum * 60 + Number(ambil("minute")), jam: jamNum, hari };
+}
+
+/** "11:00" → 660 */
+export const keMenit = (hhmm: string) => {
+  const [h, m] = (hhmm || "0:0").split(":").map(Number);
+  return (h || 0) * 60 + (m || 0);
+};
+
+export const NAMA_HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+
+/** Sapaan sesuai waktu WIB */
+export function sapaanWaktu(d = new Date()) {
+  const { jam } = waktuWib(d);
+  if (jam >= 4 && jam < 11) return "Selamat pagi";
+  if (jam >= 11 && jam < 15) return "Selamat siang";
+  if (jam >= 15 && jam < 18) return "Selamat sore";
+  return "Selamat malam";
+}
+
+/** "budi santoso" → "Budi" */
+export function namaPanggilan(nama: string) {
+  const n = (nama || "").trim().split(/\s+/)[0] ?? "";
+  return n ? n[0].toUpperCase() + n.slice(1) : "";
+}
+
 export function kodeNotaHari(d = new Date()) {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(d.getDate())}`;
