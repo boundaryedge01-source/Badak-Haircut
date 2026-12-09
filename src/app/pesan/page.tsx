@@ -7,13 +7,13 @@ import {
   addDoc, collection, doc, getDoc, onSnapshot, serverTimestamp, Timestamp,
 } from "firebase/firestore";
 import {
-  ArrowLeft, Check, CheckCircle2, Clock, Download, Gift, Minus, Plus, Scissors, TicketPercent, XCircle,
+  ArrowLeft, Check, CheckCircle2, Clock, Download, FastForward, Gift, Minus, Plus, Scissors, TicketPercent, XCircle,
 } from "lucide-react";
 import { db } from "@/lib/firebase";
 import {
   ambilLayanan, ambilSales, ambilSettings, cekVoucher, hitungDiskon, hitungSubtotal, poinDari,
 } from "@/lib/data";
-import { angka, normalisasiWa, rupiah, tampilWa, waValid } from "@/lib/format";
+import { angka, namaPanggilan, normalisasiWa, rupiah, sapaanWaktu, tampilWa, waValid } from "@/lib/format";
 import type { Customer, Hadiah, Layanan, Order, OrderItem, Sales, Settings, Voucher } from "@/lib/types";
 import { Button, Card, cx, Field, Input, Logo, Spinner } from "@/components/ui";
 import { KartuMember } from "@/components/KartuMember";
@@ -93,6 +93,39 @@ function Pesan() {
     setHadiahPilih(null); setSetuju(false); setStep("layanan");
   };
 
+  /** Buat pesanan. Mode tamu: tanpa nama/WA, tanpa poin, tanpa voucher. */
+  const buatOrder = async (modeTamu: boolean) => {
+    if (!settings || !sales) return;
+    const dsk = modeTamu ? 0 : diskon;
+    const kodeUnik =
+      settings.kodeUnik && subtotal - dsk > 1000 ? 1 + Math.floor(Math.random() * 99) : 0;
+    const data = {
+      status: "menunggu",
+      tamu: modeTamu,
+      wa: modeTamu ? "" : normalisasiWa(waInput),
+      nama: modeTamu ? "Tamu" : nama.trim(),
+      salesKode: sales.kode,
+      salesNama: sales.nama,
+      meja: sales.meja,
+      items,
+      subtotal,
+      voucherKode: modeTamu ? null : voucher?.kode ?? null,
+      diskon: dsk,
+      kodeUnik,
+      total: subtotal - dsk - kodeUnik,
+      redeem:
+        !modeTamu && hadiahPilih && setuju
+          ? { hadiahId: hadiahPilih.id, nama: hadiahPilih.nama, poin: hadiahPilih.poin, disetujuiAt: Timestamp.now() }
+          : null,
+      createdAt: serverTimestamp(),
+    };
+    const ref = await addDoc(collection(db, "orders"), data);
+    try { sessionStorage.setItem(KUNCI_ORDER, ref.id); } catch {}
+    siapkanNotif();
+    fetch("/api/push/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId: ref.id }), keepalive: true }).catch(() => {});
+    setOrderId(ref.id);
+  };
+
   if (!settings || sales === undefined) return <Spinner />;
 
   if (order) return <LayarBayar order={order} settings={settings} onBaru={pesanBaru} />;
@@ -115,12 +148,24 @@ function Pesan() {
   const kembali = () =>
     setStep(({ data: "layanan", poin: "data", voucher: "poin" } as Record<Step, Step>)[step] ?? "layanan");
 
+  // Sapaan ramah: pakai nama panggilan setelah customer mengisi data
+  const panggilan = namaPanggilan(nama);
+  const sapa =
+    step === "layanan"
+      ? `${sapaanWaktu()}! Selamat datang di ${settings.namaToko || "Badak Haircut"}`
+      : step === "data"
+        ? `${sapaanWaktu()}! Kenalan dulu, yuk`
+        : panggilan
+          ? `${sapaanWaktu()}, Kak ${panggilan}`
+          : sapaanWaktu();
+
   return (
     <Shell>
       <Header
         meja={sales.meja}
         salesNama={sales.nama}
         onBack={step !== "layanan" ? kembali : undefined}
+        sapa={sapa}
         judul={
           { layanan: "Pilih layanan", data: "Data kamu", poin: "Poin kamu", voucher: "Kode voucher", bayar: "" }[step]
         }
@@ -143,6 +188,7 @@ function Pesan() {
           setNama={setNama}
           wa={waInput}
           setWa={setWaInput}
+          onSkip={() => buatOrder(true)}
           onNext={async (wa) => {
             const s = await getDoc(doc(db, "customers", wa));
             const c = s.exists() ? (s.data() as Customer) : null;
@@ -172,37 +218,11 @@ function Pesan() {
       {step === "voucher" && (
         <IsiVoucher
           subtotal={subtotal}
+          wa={normalisasiWa(waInput)}
+          nama={panggilan}
           voucher={voucher}
           setVoucher={setVoucher}
-          onNext={async () => {
-            const kodeUnik =
-              settings.kodeUnik && subtotal - diskon > 1000 ? 1 + Math.floor(Math.random() * 99) : 0;
-            const wa = normalisasiWa(waInput);
-            const data = {
-              status: "menunggu",
-              wa,
-              nama: nama.trim(),
-              salesKode: sales.kode,
-              salesNama: sales.nama,
-              meja: sales.meja,
-              items,
-              subtotal,
-              voucherKode: voucher?.kode ?? null,
-              diskon,
-              kodeUnik,
-              total: subtotal - diskon - kodeUnik,
-              redeem:
-                hadiahPilih && setuju
-                  ? { hadiahId: hadiahPilih.id, nama: hadiahPilih.nama, poin: hadiahPilih.poin, disetujuiAt: Timestamp.now() }
-                  : null,
-              createdAt: serverTimestamp(),
-            };
-            const ref = await addDoc(collection(db, "orders"), data);
-            try { sessionStorage.setItem(KUNCI_ORDER, ref.id); } catch {}
-            siapkanNotif();
-            fetch("/api/push/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId: ref.id }), keepalive: true }).catch(() => {});
-            setOrderId(ref.id);
-          }}
+          onNext={() => buatOrder(false)}
         />
       )}
     </Shell>
@@ -210,7 +230,11 @@ function Pesan() {
 }
 
 function beritahu(o: Order) {
-  beritahuNotif("sukses", "Pembayaran diterima", `Nota ${o.nota} · +${o.poinDidapat ?? 0} poin. Saldo poin kamu ${o.saldoPoin ?? 0}`);
+  if (o.tamu) {
+    beritahuNotif("sukses", "Pembayaran diterima", `Nota ${o.nota}. Terima kasih, silakan duduk`);
+    return;
+  }
+  beritahuNotif("sukses", "Pembayaran diterima", `Terima kasih, Kak ${namaPanggilan(o.nama)}! Nota ${o.nota} · +${o.poinDidapat ?? 0} poin. Saldo poin kamu ${o.saldoPoin ?? 0}`);
 }
 
 /* ---------- Kerangka ---------- */
@@ -224,8 +248,8 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 function Header({
-  meja, salesNama, judul, onBack, langkah,
-}: { meja: string; salesNama: string; judul: string; onBack?: () => void; langkah: number }) {
+  meja, salesNama, judul, onBack, langkah, sapa,
+}: { meja: string; salesNama: string; judul: string; onBack?: () => void; langkah: number; sapa?: string }) {
   return (
     <header className="bg-espresso px-5 pb-8 pt-[max(20px,env(safe-area-inset-top))] text-cream md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:px-8 md:pb-10 md:pt-10 xl:px-12">
       <div className="flex h-10 items-center justify-between">
@@ -244,7 +268,8 @@ function Header({
       <div className="mt-auto hidden pt-10 md:block">
         <Logo size={120} />
       </div>
-      <h1 className="mt-6 font-display text-[30px] leading-tight md:text-[40px] xl:text-[48px]">{judul}</h1>
+      {sapa && <p className="mt-6 text-[15px] text-brass md:text-base">{sapa}</p>}
+      <h1 className={cx("font-display text-[30px] leading-tight md:text-[40px] xl:text-[48px]", sapa ? "mt-1" : "mt-6")}>{judul}</h1>
       <div className="mt-4 flex gap-1.5 md:mt-6" aria-label={`Langkah ${langkah} dari 4`}>
         {[1, 2, 3, 4].map((i) => (
           <span key={i} className={cx("h-1 flex-1 rounded-full", i <= langkah ? "bg-brass" : "bg-white/12")} />
@@ -372,13 +397,17 @@ function PilihLayanan({
 /* ---------- 2. Data customer ---------- */
 
 function IsiData({
-  nama, setNama, wa, setWa, onNext,
+  nama, setNama, wa, setWa, onNext, onSkip,
 }: {
   nama: string; setNama: (v: string) => void; wa: string; setWa: (v: string) => void;
   onNext: (wa: string) => Promise<void>;
+  onSkip: () => Promise<void>;
 }) {
   const [err, setErr] = useState<{ nama?: string; wa?: string }>({});
   const [loading, setLoading] = useState(false);
+  const [tanyaSkip, setTanyaSkip] = useState(false);
+  const [skipLoading, setSkipLoading] = useState(false);
+  const [errSkip, setErrSkip] = useState("");
   const kirim = async () => {
     const n = normalisasiWa(wa);
     const e: typeof err = {};
@@ -406,8 +435,44 @@ function IsiData({
           autoComplete="tel"
         />
       </Field>
+
+      {/* Opsi cepat: lewati isi data, konsekuensinya tanpa poin & voucher */}
+      {!tanyaSkip ? (
+        <button
+          type="button"
+          onClick={() => setTanyaSkip(true)}
+          className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-ink/20 px-4 py-3 text-left text-sm text-ink-2 hover:bg-raised"
+        >
+          <FastForward size={18} strokeWidth={1.5} className="shrink-0 text-ink-3" />
+          <span className="flex-1">
+            Lagi buru-buru? <span className="font-medium text-ink">Lewati isi data</span>
+          </span>
+        </button>
+      ) : (
+        <div className="rounded-2xl border border-line bg-card p-4">
+          <p className="text-sm font-medium">Lanjut tanpa nama & nomor WA?</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] text-ink-2">
+            <li>Transaksi ini <span className="font-medium text-ink">tidak mendapat poin</span></li>
+            <li><span className="font-medium text-ink">Tidak bisa memakai voucher</span> atau tukar poin</li>
+          </ul>
+          {errSkip && <p className="mt-2 text-[13px] text-neg">{errSkip}</p>}
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={() => setTanyaSkip(false)} disabled={skipLoading}>Isi data saja</Button>
+            <Button
+              loading={skipLoading}
+              onClick={async () => {
+                setSkipLoading(true); setErrSkip("");
+                try { await onSkip(); } catch { setErrSkip("Gagal membuat pesanan. Periksa koneksi lalu coba lagi"); setSkipLoading(false); }
+              }}
+            >
+              Ya, lewati
+            </Button>
+          </div>
+        </div>
+      )}
+
       <BarBawah>
-        <Button size="lg" className="w-full" loading={loading} onClick={kirim}>
+        <Button size="lg" className="w-full" loading={loading} onClick={kirim} disabled={skipLoading}>
           Lanjut
         </Button>
       </BarBawah>
@@ -439,7 +504,9 @@ function SambutPoin({
       </div>
 
       <p className="mt-4 max-w-xl text-sm text-ink-2">
-        {customer ? "Selamat datang kembali. " : "Selamat datang di Badak Haircut. "}
+        {customer
+          ? `Senang ketemu lagi, Kak ${namaPanggilan(nama)}! Ini kunjungan ke-${(customer.kunjungan ?? 0) + 1} kamu. `
+          : `Hai Kak ${namaPanggilan(nama)}, selamat bergabung jadi member ${settings.namaToko || "Badak Haircut"}! `}
         Transaksi ini menambah sekitar <span className="tnum font-medium text-ink">{angka(estimasiPoin)} poin</span>
         {settings.rupiahPerPoin > 0 && <> (1 poin tiap {rupiah(settings.rupiahPerPoin)})</>}.
       </p>
@@ -517,9 +584,9 @@ function SambutPoin({
 /* ---------- 4. Voucher ---------- */
 
 function IsiVoucher({
-  subtotal, voucher, setVoucher, onNext,
+  subtotal, wa, nama, voucher, setVoucher, onNext,
 }: {
-  subtotal: number; voucher: Voucher | null; setVoucher: (v: Voucher | null) => void; onNext: () => Promise<void>;
+  subtotal: number; wa: string; nama: string; voucher: Voucher | null; setVoucher: (v: Voucher | null) => void; onNext: () => Promise<void>;
 }) {
   const [kode, setKode] = useState(voucher?.kode ?? "");
   const [err, setErr] = useState("");
@@ -529,7 +596,7 @@ function IsiVoucher({
   const pakai = async () => {
     setCek(true); setErr("");
     try {
-      const r = await cekVoucher(kode, subtotal);
+      const r = await cekVoucher(kode, subtotal, wa);
       if (typeof r === "string") { setErr(r); setVoucher(null); } else setVoucher(r);
     } catch { setErr("Gagal mengecek voucher, coba lagi"); }
     finally { setCek(false); }
@@ -537,7 +604,9 @@ function IsiVoucher({
 
   return (
     <div className="-mt-4 rounded-t-3xl bg-bg px-5 pt-6 md:mt-0 md:min-h-dvh md:rounded-none md:px-10 md:pt-12 xl:px-16">
-      <p className="max-w-xl text-sm text-ink-2">Punya kode voucher potongan harga? Masukkan di sini, atau lewati.</p>
+      <p className="max-w-xl text-sm text-ink-2">
+        {nama ? `Kak ${nama}, punya` : "Punya"} kode voucher potongan harga? Masukkan di sini, atau lewati.
+      </p>
       <div className="mt-4 flex max-w-xl gap-2">
         <Input
           value={kode}
@@ -558,6 +627,7 @@ function IsiVoucher({
             <p className="tnum font-medium">{voucher.kode}</p>
             <p className="tnum text-[13px] text-ink-3">
               Hemat {rupiah(hitungDiskon(voucher, subtotal))}
+              {voucher.happyHour && ` · Happy hour ${voucher.jamMulai}–${voucher.jamSelesai} WIB`}
             </p>
           </div>
           <button onClick={() => { setVoucher(null); setKode(""); }} className="text-sm text-ink-3 hover:text-ink">
@@ -608,8 +678,15 @@ function LayarBayar({ order, settings, onBaru }: { order: Order; settings: Setti
         <div className="enter text-center">
           <CheckCircle2 size={44} strokeWidth={1.25} className="mx-auto text-pos" />
           <h1 className="mt-4 font-display text-[30px] leading-tight">Pembayaran diterima</h1>
-          <p className="mt-1 text-sm text-ink-2">Terima kasih, {order.nama}. Silakan duduk, barber segera melayani.</p>
+          <p className="mt-1 text-sm text-ink-2">
+            {order.tamu ? "Terima kasih" : `Terima kasih, Kak ${namaPanggilan(order.nama)}`}. Silakan duduk, barber segera melayani.
+          </p>
         </div>
+        {order.tamu ? (
+          <div className="enter mt-8 rounded-2xl border border-line bg-card p-4 text-sm text-ink-2">
+            Transaksi ini tanpa nomor WA, jadi tidak ada poin. Kunjungan berikutnya isi nama & WA supaya poin terkumpul dan bisa pakai voucher.
+          </div>
+        ) : (
         <div className="enter mt-8">
           <KartuMember nama={order.nama} poin={order.saldoPoin ?? 0} />
           <div className="mt-3 flex items-center justify-between rounded-2xl border border-line bg-card px-4 py-3">
@@ -623,11 +700,14 @@ function LayarBayar({ order, settings, onBaru }: { order: Order; settings: Setti
             </div>
           )}
         </div>
+        )}
         <Rincian order={order} />
-        <div className="mt-6 grid grid-cols-2 gap-2">
-          <Link href={`/poin/?wa=${order.wa}`} className="contents">
-            <Button variant="secondary">Riwayat poin</Button>
-          </Link>
+        <div className={cx("mt-6 grid gap-2", order.tamu ? "grid-cols-1" : "grid-cols-2")}>
+          {!order.tamu && (
+            <Link href={`/poin/?wa=${order.wa}`} className="contents">
+              <Button variant="secondary">Riwayat poin</Button>
+            </Link>
+          )}
           <Button onClick={onBaru}>Selesai</Button>
         </div>
       </main>
@@ -656,7 +736,12 @@ function LayarBayar({ order, settings, onBaru }: { order: Order; settings: Setti
         </span>
       </div>
 
-      <div className="nota-edge enter mt-6 bg-card px-5 py-7 md:grid md:grid-cols-2 md:gap-10 md:px-10 md:py-10">
+      <p className="mt-6 text-cream">
+        <span className="text-brass">{sapaanWaktu()}{order.tamu ? "" : `, Kak ${namaPanggilan(order.nama)}`}!</span>{" "}
+        <span className="text-cream/80">Tinggal satu langkah lagi, silakan bayar lewat QRIS di bawah.</span>
+      </p>
+
+      <div className="nota-edge enter mt-4 bg-card px-5 py-7 md:grid md:grid-cols-2 md:gap-10 md:px-10 md:py-10">
        <div>
         <p className="text-center text-[13px] text-ink-3">Total bayar</p>
         <p className="tnum mt-1 text-center font-display text-[40px] leading-none">{rupiah(order.total)}</p>
@@ -749,7 +834,7 @@ function Rincian({ order, polos }: { order: Order; polos?: boolean }) {
       </div>
       <div className="flex justify-between pt-1 text-[13px] text-ink-3">
         <span>{order.nota ?? `Meja ${order.meja}`}</span>
-        <span className="tnum">{tampilWa(order.wa)}</span>
+        <span className="tnum">{order.tamu ? "Tamu" : tampilWa(order.wa)}</span>
       </div>
     </div>
   );
