@@ -61,8 +61,38 @@ export interface Voucher {
   minBelanja: number;
   kuota: number; // 0 = tanpa batas
   terpakai: number;
+  /** batas pemakaian per nomor WA, 0 = tanpa batas */
+  maksPerCustomer: number;
+  /** masa berlaku: mulai & sampai (null = tanpa batas) */
+  mulai: Timestamp | null;
   sampai: Timestamp | null;
+  /** Happy hour: kode hanya terbaca di jam ini (WIB). Kosong = sepanjang hari */
+  happyHour: boolean;
+  jamMulai: string; // "11:00"
+  jamSelesai: string; // "15:00"
+  /** hari berlaku 0=Minggu … 6=Sabtu, kosong = setiap hari */
+  hari: number[];
   aktif: boolean;
+}
+
+/** Lengkapi voucher lama (sebelum revisi) dengan nilai bawaan */
+export function rapikanVoucher(d: Partial<Voucher>): Voucher {
+  return {
+    kode: d.kode ?? "",
+    tipe: d.tipe ?? "nominal",
+    nilai: d.nilai ?? 0,
+    minBelanja: d.minBelanja ?? 0,
+    kuota: d.kuota ?? 0,
+    terpakai: d.terpakai ?? 0,
+    maksPerCustomer: d.maksPerCustomer ?? 0,
+    mulai: d.mulai ?? null,
+    sampai: d.sampai ?? null,
+    happyHour: d.happyHour ?? false,
+    jamMulai: d.jamMulai ?? "11:00",
+    jamSelesai: d.jamSelesai ?? "15:00",
+    hari: d.hari ?? [],
+    aktif: d.aktif ?? true,
+  };
 }
 
 export interface Promo {
@@ -103,6 +133,10 @@ export type OrderStatus = "menunggu" | "lunas" | "batal";
 export interface Order {
   id: string;
   status: OrderStatus;
+  /** true = customer melewati isi nama & WA (tanpa poin, tanpa voucher) */
+  tamu?: boolean;
+  /** diisi saat lunas: true bila ini kunjungan pertama nomor WA tsb */
+  customerBaru?: boolean;
   wa: string;
   nama: string;
   salesKode: string;
